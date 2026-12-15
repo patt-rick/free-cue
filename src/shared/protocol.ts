@@ -186,7 +186,7 @@ export const HelloSchema = z.object({
 })
 export type Hello = z.infer<typeof HelloSchema>
 
-export const CmdEnvelopeSchema = z.object({ listId: z.string().max(64).nullable(), cmd: CommandSchema })
+export const CmdEnvelopeSchema = z.object({ listId: z.string().max(64).nullable().optional(), cmd: CommandSchema })
 
 export interface CmdResult {
   ok: boolean

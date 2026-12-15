@@ -9,6 +9,9 @@ import { ASSET_NAME, MAX_ASSET_BYTES, MIME, saveAsset } from './assets'
 import os from 'node:os'
 import { PinGuard, hostAllowed, isLoopback, originAllowed, safeEqual } from './auth'
 import { lanAddresses } from './share'
+import { registerApi } from './api'
+import type { OutputKind } from '../integrations/tcp/map'
+import { buildReport } from '../engine/report'
 
 export interface ServerOptions {
   engine: Engine
@@ -23,6 +26,9 @@ export interface ServerOptions {
   portTries?: number
   pinGuard?: PinGuard
   log?: (msg: string) => void
+  version?: string
+  /** opens/closes an output window (desktop app only) */
+  onOutput?: (kind: OutputKind, listId: string) => void
 }
 
 export interface RunningServer {
@@ -94,6 +100,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     return reply.send(fs.createReadStream(file))
   })
 
+  registerApi(app, { engine, version: opts.version ?? '0.0.0', onOutput: opts.onOutput })
+
   if (opts.webRoot && fs.existsSync(opts.webRoot)) {
     await app.register(fastifyStatic, { root: opts.webRoot, index: ['index.html'] })
     app.setNotFoundHandler((_req, reply) => reply.sendFile('index.html'))
@@ -114,6 +122,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       lists: engine.lists(),
       settings: engine.publicSettings(),
       serverNow: Date.now(),
+      desktopSettings: d.desktop ? engine.desktopSettings() : undefined,
     }
   }
 
@@ -161,10 +170,23 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       const parsed = CmdEnvelopeSchema.safeParse(raw)
       if (!parsed.success) return reply({ ok: false, error: 'invalid command' })
       const { cmd, listId } = parsed.data
-      if (cmd.type === 'setSettings' && !d.desktop) return reply({ ok: false, error: 'forbidden' })
+      if ((cmd.type === 'setSettings' || cmd.type === 'toggleOutput') && !d.desktop) return reply({ ok: false, error: 'forbidden' })
+      if (cmd.type === 'toggleOutput') {
+        if (!opts.onOutput) return reply({ ok: false, error: 'outputs unavailable' })
+        opts.onOutput(cmd.kind, listId ?? d.listId)
+        return reply({ ok: true })
+      }
       const res = engine.dispatch(listId ?? d.listId, cmd)
       reply(res)
       if (res.ok && cmd.type === 'setSettings' && cmd.patch.controlPin !== undefined) kickRemoteControls()
+    })
+
+    socket.on('log:get', (raw: unknown, ack?: (r: unknown) => void) => {
+      if (typeof ack !== 'function') return
+      const d = socket.data as Partial<SocketData>
+      if (!authed || d.role !== 'control') return ack({ ok: false, error: 'forbidden' })
+      const l = engine.resolveList((raw as { listId?: string })?.listId ?? d.listId)
+      ack({ ok: true, log: l.log, report: buildReport(l.log, Date.now()) })
     })
 
     socket.on('clock', (raw: unknown, ack?: (r: { t0: unknown; server: number }) => void) => {
@@ -185,6 +207,12 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   engine.on('list', (list) => io.to(room(list.id)).emit('list:state', list))
   engine.on('lists', (lists) => io.emit('show:lists', lists))
   engine.on('settings', (s) => io.emit('settings', s))
+  engine.on('settingsFull', () => {
+    for (const s of io.sockets.sockets.values()) {
+      if ((s.data as Partial<SocketData>).desktop) s.emit('desktop:settings', engine.desktopSettings())
+    }
+  })
+  engine.on('event', (ev) => io.to(room(ev.listId)).emit('list:event', ev))
   engine.on('listRemoved', ({ removedId, fallbackId }) => {
     for (const s of io.sockets.sockets.values()) {
       const d = s.data as Partial<SocketData>
