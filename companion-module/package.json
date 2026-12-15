@@ -1,0 +1,20 @@
+{
+  "name": "companion-module-freecue",
+  "version": "0.1.0",
+  "description": "Bitfocus Companion module for FreeCue, the free stage timer",
+  "main": "src/main.js",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "vendor": "node scripts/vendor.mjs"
+  },
+  "engines": {
+    "node": ">=22.20"
+  },
+  "dependencies": {
+    "@companion-module/base": "~2.1.3",
+    "socket.io-client": "^4.8.4"
+  }
+}

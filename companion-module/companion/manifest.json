@@ -1,0 +1,27 @@
+{
+	"$schema": "../node_modules/@companion-module/base/assets/manifest.schema.json",
+	"type": "connection",
+	"id": "freecue",
+	"name": "FreeCue",
+	"shortname": "freecue",
+	"description": "Control the FreeCue stage timer: transport, time adjustments, messages, cues and outputs, with live timer variables",
+	"version": "0.1.0",
+	"license": "MIT",
+	"repository": "git+https://github.com/patt-rick/free-cue.git",
+	"bugs": "https://github.com/patt-rick/free-cue/issues",
+	"maintainers": [
+		{
+			"name": "Patrick Ackom"
+		}
+	],
+	"runtime": {
+		"type": "node22",
+		"api": "nodejs-ipc",
+		"apiVersion": "0.0.0",
+		"entrypoint": "../src/main.js"
+	},
+	"legacyIds": [],
+	"manufacturer": "FreeCue",
+	"products": ["FreeCue"],
+	"keywords": ["timer", "stage timer", "countdown", "cue", "show control"]
+}
