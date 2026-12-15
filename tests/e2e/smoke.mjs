@@ -87,6 +87,46 @@ try {
   await display.locator('.fc-display[data-state="hidden"]').waitFor({ timeout: 3000 })
   log('Ctrl+B blacks out the display')
 
+  // ---- phase 2 ----
+  await control.keyboard.press('Control+b') // un-hide
+  // import 3 rows by pasting spreadsheet cells
+  await control.locator('.fc-menu-btn', { hasText: 'File' }).click()
+  await control.locator('.fc-menu-item', { hasText: 'Import timers' }).click()
+  const TAB = String.fromCharCode(9)
+  const cells = [['Cue', 'Name', 'Duration'], ['Q10', 'Panel', '0:20'], ['Q11', 'Break', '0:30'], ['', 'Section two', '']]
+  await control.getByLabel('Pasted cells').fill(cells.map((r) => r.join(TAB)).join('\n'))
+  await control.getByRole('button', { name: 'Continue' }).click()
+  await control.getByRole('button', { name: /Import 3 rows/ }).click()
+  await control.locator('.fc-row', { hasText: 'Panel' }).waitFor()
+  await control.locator('.fc-row.heading', { hasText: 'Section two' }).waitFor()
+  log('pasted spreadsheet cells import as rows (with a text heading)')
+
+  // message preset: save and show from the menu
+  await control.locator('button[title="Write a message for the presenter"]').click()
+  await control.getByRole('textbox', { name: 'Message' }).fill('Five minutes left')
+  await control.getByRole('button', { name: 'Presets ▾' }).click()
+  await control.locator('.fc-menu-item', { hasText: 'Save current message as preset' }).click()
+  await control.locator('.fc-presets .fc-menu-item', { hasText: 'Five minutes left' }).click()
+  await display.locator('.fc-message', { hasText: 'Five minutes left' }).waitFor({ timeout: 3000 })
+  log('a saved message preset shows on the display')
+
+  // speed: start the imported Panel row and speed it up
+  await control.locator('.fc-row', { hasText: 'Panel' }).click({ button: 'right' })
+  await control.locator('.fc-context .fc-menu-item', { hasText: 'Start now' }).click()
+  await control.locator('button[title="Run faster"]').click()
+  await control.locator('.fc-speed-readout', { hasText: '105%' }).waitFor({ timeout: 3000 })
+  await control.locator('.fc-tile-speed', { hasText: '105%' }).waitFor({ timeout: 3000 })
+  log('+5% speed shows on the timer tile')
+
+  // report lists the runs so far
+  await control.locator('.fc-menu-btn', { hasText: 'Options' }).click()
+  await control.locator('.fc-menu-item', { hasText: 'Show report' }).click()
+  await control.locator('.fc-import-table.report tbody tr').nth(1).waitFor({ timeout: 4000 })
+  const reportRows = await control.locator('.fc-import-table.report tbody tr').count()
+  assert.ok(reportRows >= 2, `report rows: ${reportRows}`)
+  await control.keyboard.press('Escape')
+  log(`the show report lists ${reportRows} runs`)
+
   // presenter route renders
   const presenter = await b.context.newPage()
   await presenter.goto(`${base}/#/presenter`)
