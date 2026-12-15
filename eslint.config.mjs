@@ -4,7 +4,7 @@ import hooks from 'eslint-plugin-react-hooks'
 import globals from 'globals'
 
 export default tseslint.config(
-  { ignores: ["out/**", "dist/**", "node_modules/**", ".scratch/**"] },
+  { ignores: ["out/**", "dist/**", "node_modules/**", ".scratch/**", "companion-module/**"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   { files: ['**/*.mjs'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
