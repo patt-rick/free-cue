@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
 import { defaultSettings, defaultStyle, newShow } from '../shared/defaults'
-import { DisplayStyleSchema, RowSchema } from '../shared/protocol'
+import { DisplayStyleSchema, StoredRowSchema } from '../shared/protocol'
 import type { ShowState } from '../shared/types'
 
 const RunSchema = z.object({
@@ -14,12 +14,25 @@ const RunSchema = z.object({
   scheduledEndAt: z.number().optional(),
   ended: z.boolean().optional(),
   overtimeNotified: z.boolean().optional(),
+  speed: z.number().optional(),
+  baseMs: z.number().optional(),
+})
+
+const LogEntrySchema = z.object({
+  t: z.number(),
+  type: z.enum(['start', 'stop', 'pause', 'resume', 'end', 'adjust', 'speed', 'forceStart']),
+  rowId: z.string(),
+  cue: z.string(),
+  name: z.string(),
+  detail: z.string().optional(),
+  plannedStartMs: z.number().nullable().optional(),
+  plannedDurationMs: z.number().nullable().optional(),
 })
 
 const StoredListSchema = z.object({
   id: z.string(),
   name: z.string(),
-  rows: z.array(RowSchema),
+  rows: z.array(StoredRowSchema),
   autoSchedule: z.boolean(),
   scheduleStart: z.string().nullable(),
   nextRowId: z.string().nullable(),
@@ -29,17 +42,27 @@ const StoredListSchema = z.object({
   clockMode: z.boolean(),
   style: DisplayStyleSchema.partial(),
   rev: z.number(),
+  forceFired: z.record(z.string(), z.string()).default({}),
+  messagePresets: z.array(z.string()).default([]),
+  messageHistory: z.array(z.string()).default([]),
+  log: z.array(LogEntrySchema).default([]),
 })
 
 const ShowFileSchema = z.object({
   version: z.literal(1),
   show: z.object({
     lists: z.array(StoredListSchema).min(1),
-    settings: z.object({
-      port: z.number().int(),
-      controlPin: z.string().regex(/^\d{4}$/).nullable(),
-      fullscreenDisplayId: z.number().int().nullable(),
-    }).partial(),
+    settings: z
+      .object({
+        port: z.number().int(),
+        controlPin: z.string().regex(/^\d{4}$/).nullable(),
+        fullscreenDisplayId: z.number().int().nullable(),
+        activeListId: z.string().nullable(),
+        osc: z.record(z.string(), z.unknown()),
+        tcp: z.record(z.string(), z.unknown()),
+        api: z.record(z.string(), z.unknown()),
+      })
+      .partial(),
   }),
 })
 
@@ -51,8 +74,16 @@ export function loadShow(dir: string, log: (msg: string) => void = () => {}): Sh
   try {
     const parsed = ShowFileSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8')))
     const style = defaultStyle()
+    const def = defaultSettings()
+    const s = parsed.show.settings
     return {
-      settings: { ...defaultSettings(), ...parsed.show.settings },
+      settings: {
+        ...def,
+        ...s,
+        osc: { ...def.osc, ...(s.osc as object), events: { ...def.osc.events, ...((s.osc?.events as object) ?? {}) } },
+        tcp: { ...def.tcp, ...(s.tcp as object) },
+        api: { ...def.api, ...(s.api as object) },
+      } as ShowState['settings'],
       lists: parsed.show.lists.map((l) => ({
         ...l,
         style: {
@@ -61,9 +92,11 @@ export function loadShow(dir: string, log: (msg: string) => void = () => {}): Sh
           colors: { ...style.colors, ...(l.style.colors ?? {}) },
           show: { ...style.show, ...(l.style.show ?? {}) },
           size: { ...style.size, ...(l.style.size ?? {}) },
+          sounds: { ...style.sounds, ...(l.style.sounds ?? {}) },
         },
         undo: [],
         redo: [],
+        lastImportId: null,
       })),
     }
   } catch (err) {

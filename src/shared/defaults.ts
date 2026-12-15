@@ -1,5 +1,5 @@
 import { nanoid } from 'nanoid'
-import type { AppSettings, DisplayStyle, ListState, Row, RowType, ShowState } from './types'
+import { CUE_EVENTS, type AppSettings, type CueEventType, type DisplayStyle, type ListState, type Row, type RowType, type ShowState } from './types'
 
 export const newId = (): string => nanoid(10)
 
@@ -22,6 +22,7 @@ export function defaultStyle(): DisplayStyle {
     clockSeconds: false,
     alwaysShowHours: false,
     hideLeadingZeros: true,
+    sounds: { start: null, alert1: null, alert2: null, end: null, volume: 80 },
     logo: null,
     background: null,
     backgroundOpacity: 70,
@@ -29,8 +30,23 @@ export function defaultStyle(): DisplayStyle {
   }
 }
 
+export function defaultOscEvents(): Record<CueEventType, { enabled: boolean; address: string }> {
+  return Object.fromEntries(CUE_EVENTS.map((e) => [e, { enabled: true, address: `/freecue/event/${e}` }])) as Record<
+    CueEventType,
+    { enabled: boolean; address: string }
+  >
+}
+
 export function defaultSettings(): AppSettings {
-  return { port: 4410, controlPin: null, fullscreenDisplayId: null }
+  return {
+    port: 4410,
+    controlPin: null,
+    fullscreenDisplayId: null,
+    activeListId: null,
+    osc: { enabled: false, inPort: 4779, bind: '0.0.0.0', allowFrom: [], targets: [], events: defaultOscEvents() },
+    tcp: { enabled: false, port: 31601, bind: '0.0.0.0', allowFrom: [], pushState: true },
+    api: { enabled: false, key: null },
+  }
 }
 
 function pad(n: number): string {
@@ -60,6 +76,9 @@ export function newRow(type: RowType, opts: { now?: number; offsetMin?: number }
     alert2Ms: null,
     endAction: 'hold',
     notes: '',
+    speed: 100,
+    forceStart: false,
+    startTime: null,
   }
 }
 
@@ -79,6 +98,11 @@ export function newList(name: string): ListState {
     rev: 0,
     undo: [],
     redo: [],
+    forceFired: {},
+    messagePresets: [],
+    messageHistory: [],
+    log: [],
+    lastImportId: null,
   }
 }
 

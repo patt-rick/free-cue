@@ -68,8 +68,35 @@ function clamp01(n: number): number {
   return n < 0 ? 0 : n > 1 ? 1 : n
 }
 
+/** Speed factor of a run (1 = 100%). */
+export function speedOf(run: Run): number {
+  return (run.speed ?? 100) / 100
+}
+
+/** Counter time elapsed: baseMs + real running time × speed + adjust. */
 export function elapsedOf(run: Run, now: number): number {
-  return (run.pausedAt ?? now) - run.startedAt - run.accumulatedPauseMs + run.adjustMs
+  return (run.baseMs ?? 0) + ((run.pausedAt ?? now) - run.startedAt - run.accumulatedPauseMs) * speedOf(run) + run.adjustMs
+}
+
+/** Types whose counter speed can change. */
+export function speedAdjustable(row: Row): boolean {
+  return row.type === 'countdown' || row.type === 'countup' || row.type === 'stopwatch'
+}
+
+/**
+ * Change a run's speed without a jump in the counter: fold the time counted so far into baseMs and
+ * start a new segment now (keeping a pause in place).
+ */
+export function rebaseSpeed(run: Run, now: number, percent: number): Run {
+  const counted = elapsedOf(run, now) - run.adjustMs
+  return {
+    ...run,
+    baseMs: counted,
+    startedAt: now,
+    accumulatedPauseMs: 0,
+    pausedAt: run.pausedAt != null ? now : null,
+    speed: percent,
+  }
 }
 
 export function computeTimer(row: Row | null, run: Run | null, now: number): TimerView {
@@ -103,13 +130,13 @@ export function computeTimer(row: Row | null, run: Run | null, now: number): Tim
       remaining = row.durationMs - elapsed
       display = remaining
       progress = row.durationMs > 0 ? clamp01(elapsed / row.durationMs) : 1
-      endsAt = run.startedAt + run.accumulatedPauseMs - run.adjustMs + row.durationMs
+      endsAt = run.startedAt + run.accumulatedPauseMs + (row.durationMs - (run.baseMs ?? 0) - run.adjustMs) / speedOf(run)
       break
     case 'countup':
       remaining = row.durationMs - elapsed
       display = Math.max(0, elapsed)
       progress = row.durationMs > 0 ? clamp01(elapsed / row.durationMs) : 1
-      endsAt = run.startedAt + run.accumulatedPauseMs - run.adjustMs + row.durationMs
+      endsAt = run.startedAt + run.accumulatedPauseMs + (row.durationMs - (run.baseMs ?? 0) - run.adjustMs) / speedOf(run)
       break
     case 'endtime': {
       const target = run.scheduledEndAt ?? run.startedAt

@@ -10,15 +10,18 @@ import { parseRoute } from '../../src/web/App'
 
 const row = (p: Partial<Row> = {}): Row => ({
   id: 'a', cue: '', name: 'Keynote', type: 'countdown', durationMs: 60_000, endTime: null,
-  alert1Ms: 40_000, alert2Ms: 20_000, endAction: 'hold', notes: '', ...p,
+  alert1Ms: 40_000, alert2Ms: 20_000, endAction: 'hold', notes: '', speed: 100, forceStart: false, startTime: null, ...p,
 })
 
 function list(p: Partial<PublicList> = {}): PublicList {
-  const { undo: _u, redo: _r, ...rest } = newList('L')
-  return { ...rest, canUndo: false, canRedo: false, rows: [row()], nextRowId: 'a', ...p }
+  const { undo: _u, redo: _r, log: _l, forceFired: _f, lastImportId: _i, ...rest } = newList('L')
+  return { ...rest, canUndo: false, canRedo: false, logSize: 0, rows: [row()], nextRowId: 'a', ...p }
 }
 const running = (startedAt = 0) => ({ rowId: 'a', startedAt, pausedAt: null, accumulatedPauseMs: 0, adjustMs: 0 })
-const settings = { port: 4410, configuredPort: 4410, pinSet: false, fullscreenDisplayId: null, serverUtcOffsetMin: 0 }
+const settings = {
+  port: 4410, configuredPort: 4410, pinSet: false, fullscreenDisplayId: null, serverUtcOffsetMin: 0, activeListId: null,
+  outputs: { fullscreen: null, presenter: null, preview: null, ndi: [] },
+}
 
 function show(l: PublicList, now: number, output: string | null = null) {
   return render(<DisplayView list={l} settings={settings} status="ok" now={now} output={output} />)

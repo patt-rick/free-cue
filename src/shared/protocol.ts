@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { END_ACTIONS, ROW_TYPES } from './types'
+import { CUE_EVENTS, END_ACTIONS, ROW_TYPES, SOUND_IDS } from './types'
 
 const MAX_MS = 99 * 3_600_000
 const ms = z.number().int().min(0).max(MAX_MS)
@@ -20,14 +20,32 @@ export const RowFieldsSchema = z.object({
   alert2Ms: ms.nullable(),
   endAction: EndActionSchema,
   notes: z.string().max(2000),
+  speed: z.number().int().min(10).max(150),
+  forceStart: z.boolean(),
+  startTime: hms.nullable(),
 })
 
 export const RowSchema = RowFieldsSchema.extend({ id })
+
+/** Rows read from disk or files: Phase 1 rows lack the Phase 2 fields, so they get defaults. */
+export const StoredRowSchema = RowSchema.extend({
+  speed: z.number().int().min(10).max(150).default(100),
+  forceStart: z.boolean().default(false),
+  startTime: hms.nullable().default(null),
+})
 
 const StateColorsSchema = z.object({ bg: color, fg: color })
 const ColorsSchema = z.object({
   idle: StateColorsSchema, normal: StateColorsSchema, alert1: StateColorsSchema,
   alert2: StateColorsSchema, overtime: StateColorsSchema, paused: StateColorsSchema,
+})
+const soundId = z.enum(SOUND_IDS as [string, ...string[]]) as z.ZodType<import('./types').SoundId>
+const SoundsSchema = z.object({
+  start: soundId.nullable(),
+  alert1: soundId.nullable(),
+  alert2: soundId.nullable(),
+  end: soundId.nullable(),
+  volume: z.number().min(0).max(100),
 })
 const asset = z.string().regex(/^\/media\/[a-f0-9]{16}\.(png|jpg|webp)$/)
 
@@ -50,10 +68,12 @@ export const DisplayStyleSchema = z.object({
   background: asset.nullable(),
   backgroundOpacity: z.number().min(0).max(100),
   ndiAlpha: z.boolean(),
+  sounds: SoundsSchema.optional(),
 })
 
 const P = StateColorsSchema.partial()
 export const StylePatchSchema = DisplayStyleSchema.extend({
+  sounds: SoundsSchema.partial(),
   colors: z.object({ idle: P, normal: P, alert1: P, alert2: P, overtime: P, paused: P }).partial(),
   show: DisplayStyleSchema.shape.show.partial(),
   size: DisplayStyleSchema.shape.size.partial(),
@@ -63,7 +83,7 @@ export const ListFileSchema = z.object({
   version: z.literal(1),
   list: z.object({
     name: z.string().min(1).max(100),
-    rows: z.array(RowSchema).max(2000),
+    rows: z.array(StoredRowSchema).max(2000),
     autoSchedule: z.boolean().default(false),
     scheduleStart: hms.nullable().default(null),
     style: DisplayStyleSchema.optional(),
@@ -97,12 +117,26 @@ export const CommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('setScheduleStart'), time: hms.nullable() }),
   z.object({ type: z.literal('setStyle'), patch: StylePatchSchema }),
   z.object({ type: z.literal('importList'), file: ListFileSchema }),
+  z.object({ type: z.literal('setSpeed'), percent: z.number().int().min(10).max(150) }),
+  z.object({ type: z.literal('adjustSpeed'), delta: z.number().int().min(-140).max(140) }),
+  z.object({ type: z.literal('moveNext'), dir: z.union([z.literal(1), z.literal(-1)]) }),
+  z.object({ type: z.literal('addMessagePreset'), text: z.string().min(1).max(500) }),
+  z.object({ type: z.literal('removeMessagePreset'), index: z.number().int().min(0).max(49) }),
+  z.object({ type: z.literal('showMessageText'), text: z.string().min(1).max(500) }),
+  z.object({
+    type: z.literal('appendRows'),
+    rows: z.array(RowFieldsSchema.partial().extend({ type: RowTypeSchema })).min(1).max(200),
+    replace: z.boolean(),
+    importId: z.string().min(1).max(64),
+  }),
+  z.object({ type: z.literal('clearLog') }),
   z.object({ type: z.literal('undo') }),
   z.object({ type: z.literal('redo') }),
   // show-level
   z.object({ type: z.literal('addList'), name: z.string().min(1).max(100) }),
   z.object({ type: z.literal('renameList'), listId: id, name: z.string().min(1).max(100) }),
   z.object({ type: z.literal('removeList'), listId: id }),
+  z.object({ type: z.literal('toggleOutput'), kind: z.enum(['fullscreen', 'presenter', 'preview', 'ndi']) }),
   z.object({
     type: z.literal('setSettings'),
     patch: z
@@ -110,6 +144,29 @@ export const CommandSchema = z.discriminatedUnion('type', [
         controlPin: z.string().regex(/^\d{4}$/).nullable(),
         fullscreenDisplayId: z.number().int().nullable(),
         port: z.number().int().min(1024).max(65535),
+        activeListId: z.string().max(64).nullable(),
+        osc: z
+          .object({
+            enabled: z.boolean(),
+            inPort: z.number().int().min(1024).max(65535),
+            bind: z.string().max(64),
+            allowFrom: z.array(z.string().max(64)).max(32),
+            targets: z.array(z.object({ host: z.string().min(1).max(253), port: z.number().int().min(1).max(65535), enabled: z.boolean() })).max(8),
+            events: z
+              .object(Object.fromEntries(CUE_EVENTS.map((e) => [e, z.object({ enabled: z.boolean(), address: z.string().regex(/^\/[^\s#*,?[\]{}]*$/).max(200) })])))
+              .partial(),
+          })
+          .partial(),
+        tcp: z
+          .object({
+            enabled: z.boolean(),
+            port: z.number().int().min(1024).max(65535),
+            bind: z.string().max(64),
+            allowFrom: z.array(z.string().max(64)).max(32),
+            pushState: z.boolean(),
+          })
+          .partial(),
+        api: z.object({ enabled: z.boolean(), regenerate: z.literal(true) }).partial(),
       })
       .partial(),
   }),
@@ -119,7 +176,7 @@ export type Command = z.infer<typeof CommandSchema>
 export type StylePatch = z.infer<typeof StylePatchSchema>
 export type ListFile = z.infer<typeof ListFileSchema>
 
-export const SHOW_COMMANDS = new Set(['addList', 'renameList', 'removeList', 'setSettings'])
+export const SHOW_COMMANDS = new Set(['addList', 'renameList', 'removeList', 'setSettings', 'toggleOutput'])
 
 export const HelloSchema = z.object({
   role: z.enum(['control', 'display', 'presenter']),
@@ -146,6 +203,15 @@ export interface HelloAck {
   lists?: import('./types').ListSummary[]
   settings?: PublicSettings
   serverNow?: number
+  /** only for the desktop window: integration settings including the API key */
+  desktopSettings?: DesktopSettings
+}
+
+export type DesktopSettings = Pick<import('./types').AppSettings, 'controlPin' | 'osc' | 'tcp' | 'api'>
+
+export interface IntegrationStatus {
+  osc: { running: boolean; error?: string }
+  tcp: { running: boolean; error?: string }
 }
 
 export interface PublicSettings {
@@ -153,6 +219,8 @@ export interface PublicSettings {
   port: number
   /** port FreeCue will try first on the next start */
   configuredPort: number
+  activeListId: string | null
+  outputs: import('./types').OutputsState
   pinSet: boolean
   fullscreenDisplayId: number | null
   serverUtcOffsetMin: number

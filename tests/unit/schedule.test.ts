@@ -4,7 +4,7 @@ import type { Row } from '../../src/shared/types'
 
 const r = (id: string, p: Partial<Row>): Row => ({
   id, cue: '', name: '', type: 'countdown', durationMs: 0, endTime: null,
-  alert1Ms: null, alert2Ms: null, endAction: 'hold', notes: '', ...p,
+  alert1Ms: null, alert2Ms: null, endAction: 'hold', notes: '', speed: 100, forceStart: false, startTime: null, ...p,
 })
 const at = (h: number, m: number) => Date.UTC(2026, 0, 10, h, m)
 const now = at(8, 0)

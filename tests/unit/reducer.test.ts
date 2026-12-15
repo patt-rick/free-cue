@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyCommand, type ListCommand } from '../../src/engine/reducer'
-import { tickList } from '../../src/engine/endActions'
+import { tickList as tickRaw } from '../../src/engine/endActions'
+const tickList = (l: ListState, c: { now: number; offsetMin: number }) => tickRaw(l, c).list
 import { newList } from '../../src/shared/defaults'
 import { computeTimer } from '../../src/shared/timing'
 import type { EndAction, ListState, Row } from '../../src/shared/types'
@@ -8,7 +9,7 @@ import type { EndAction, ListState, Row } from '../../src/shared/types'
 const ctx = (now: number) => ({ now, offsetMin: 0 })
 const r = (id: string, p: Partial<Row> = {}): Row => ({
   id, cue: '', name: id, type: 'countdown', durationMs: 10_000, endTime: null,
-  alert1Ms: null, alert2Ms: null, endAction: 'hold', notes: '', ...p,
+  alert1Ms: null, alert2Ms: null, endAction: 'hold', notes: '', speed: 100, forceStart: false, startTime: null, ...p,
 })
 function list(rows: Row[], p: Partial<ListState> = {}): ListState {
   return { ...newList('L'), rows, ...p }

@@ -18,6 +18,12 @@ export interface Row {
   alert2Ms: number | null
   endAction: EndAction
   notes: string
+  /** counter speed in percent, 10–150 */
+  speed: number
+  /** start automatically at startTime */
+  forceStart: boolean
+  /** "HH:MM:SS" venue time, used by force start (and as a schedule anchor) */
+  startTime: string | null
 }
 
 export type RowFields = Omit<Row, 'id'>
@@ -36,6 +42,51 @@ export interface Run {
   ended?: boolean
   /** set once when an overtime row crosses zero */
   overtimeNotified?: boolean
+  /** counter speed in percent (default 100) */
+  speed?: number
+  /** counter time consumed before the current speed segment (default 0) */
+  baseMs?: number
+}
+
+export type SoundId = 'chime' | 'beep' | 'double' | 'bell' | 'buzzer' | 'tick'
+export const SOUND_IDS: SoundId[] = ['chime', 'beep', 'double', 'bell', 'buzzer', 'tick']
+
+export interface SoundSettings {
+  start: SoundId | null
+  alert1: SoundId | null
+  alert2: SoundId | null
+  end: SoundId | null
+  /** 0–100 */
+  volume: number
+}
+
+export type LogType = 'start' | 'stop' | 'pause' | 'resume' | 'end' | 'adjust' | 'speed' | 'forceStart'
+
+export interface LogEntry {
+  t: number
+  type: LogType
+  rowId: string
+  cue: string
+  name: string
+  detail?: string
+  /** start entries: planned start instant (force start or schedule), if any */
+  plannedStartMs?: number | null
+  /** start entries: planned real-time duration */
+  plannedDurationMs?: number | null
+}
+
+/** Events the engine emits for integrations and sound cues. */
+export type CueEventType = 'start' | 'pause' | 'resume' | 'stop' | 'alert1' | 'alert2' | 'zero' | 'overtime'
+export const CUE_EVENTS: CueEventType[] = ['start', 'pause', 'resume', 'stop', 'alert1', 'alert2', 'zero', 'overtime']
+
+export interface CueEvent {
+  listId: string
+  type: CueEventType
+  t: number
+  rowId: string
+  cue: string
+  name: string
+  remainingMs: number | null
 }
 
 export interface StateColors {
@@ -56,6 +107,7 @@ export interface DisplayStyle {
   clockSeconds: boolean
   alwaysShowHours: boolean
   hideLeadingZeros: boolean
+  sounds: SoundSettings
   logo: string | null
   background: string | null
   /** 0–100 */
@@ -85,15 +137,65 @@ export interface ListState {
   rev: number
   undo: Row[][]
   redo: Row[][]
+  /** rowId → local "YYYY-MM-DD HH:MM:SS" of the occurrence already force-started */
+  forceFired: Record<string, string>
+  messagePresets: string[]
+  messageHistory: string[]
+  log: LogEntry[]
+  /** import id of the most recent appendRows, so chunks share one undo step */
+  lastImportId?: string | null
 }
 
-/** What clients receive: no undo/redo stacks, but flags whether they are available. */
-export type PublicList = Omit<ListState, 'undo' | 'redo'> & { canUndo: boolean; canRedo: boolean }
+/** What clients receive: no undo/redo stacks or log, but flags whether undo is available. */
+export type PublicList = Omit<ListState, 'undo' | 'redo' | 'log' | 'forceFired' | 'lastImportId'> & {
+  canUndo: boolean
+  canRedo: boolean
+  logSize: number
+}
+
+export interface OscTarget {
+  host: string
+  port: number
+  enabled: boolean
+}
+
+export interface OscSettings {
+  enabled: boolean
+  inPort: number
+  bind: string
+  allowFrom: string[]
+  targets: OscTarget[]
+  events: Record<CueEventType, { enabled: boolean; address: string }>
+}
+
+export interface TcpSettings {
+  enabled: boolean
+  port: number
+  bind: string
+  allowFrom: string[]
+  pushState: boolean
+}
+
+export interface ApiSettings {
+  enabled: boolean
+  key: string | null
+}
 
 export interface AppSettings {
   port: number
   controlPin: string | null
   fullscreenDisplayId: number | null
+  activeListId: string | null
+  osc: OscSettings
+  tcp: TcpSettings
+  api: ApiSettings
+}
+
+export interface OutputsState {
+  fullscreen: string | null
+  presenter: string | null
+  preview: string | null
+  ndi: string[]
 }
 
 export interface ShowState {

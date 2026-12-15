@@ -5,7 +5,7 @@ import type { Row, Run } from '../../src/shared/types'
 function row(p: Partial<Row> = {}): Row {
   return {
     id: 'a', cue: '', name: '', type: 'countdown', durationMs: 60_000, endTime: null,
-    alert1Ms: null, alert2Ms: null, endAction: 'hold', notes: '', ...p,
+    alert1Ms: null, alert2Ms: null, endAction: 'hold', notes: '', speed: 100, forceStart: false, startTime: null, ...p,
   }
 }
 function run(p: Partial<Run> = {}): Run {

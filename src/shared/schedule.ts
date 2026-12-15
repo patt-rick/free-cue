@@ -24,15 +24,22 @@ export function planSchedule(
   const out: Record<string, Planned> = {}
   let cursor: number | null = scheduleStart ? todayAt(scheduleStart, now, offsetMin) : now
   for (const r of rows) {
+    // a force-start row is an anchor: it starts at its own time whatever came before
+    if (r.forceStart && r.startTime && r.type !== 'text' && r.type !== 'spacer') {
+      cursor = resolveEndTime(r.startTime, cursor ?? now, offsetMin)
+    }
     switch (r.type) {
       case 'countdown':
-      case 'countup':
-        if (cursor == null) out[r.id] = null
-        else {
-          out[r.id] = { start: cursor, end: cursor + r.durationMs }
-          cursor += r.durationMs
+      case 'countup': {
+        if (cursor == null) {
+          out[r.id] = null
+          break
         }
+        const real = Math.round((r.durationMs * 100) / (r.speed || 100))
+        out[r.id] = { start: cursor, end: cursor + real }
+        cursor += real
         break
+      }
       case 'endtime': {
         const ref: number = cursor ?? now
         const end: number = r.endTime ? resolveEndTime(r.endTime, ref, offsetMin) : ref

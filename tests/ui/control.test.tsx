@@ -10,11 +10,11 @@ import { humanError } from '../../src/web/screens/control/Control'
 
 const row = (id: string, p: Partial<Row> = {}): Row => ({
   id, cue: '', name: id, type: 'countdown', durationMs: 60_000, endTime: null,
-  alert1Ms: null, alert2Ms: null, endAction: 'hold', notes: '', ...p,
+  alert1Ms: null, alert2Ms: null, endAction: 'hold', notes: '', speed: 100, forceStart: false, startTime: null, ...p,
 })
 function list(p: Partial<PublicList> = {}): PublicList {
-  const { undo: _u, redo: _r, ...rest } = newList('L')
-  return { ...rest, canUndo: false, canRedo: false, rows: [row('a'), row('b')], nextRowId: 'a', ...p }
+  const { undo: _u, redo: _r, log: _l, forceFired: _f, lastImportId: _i, ...rest } = newList('L')
+  return { ...rest, canUndo: false, canRedo: false, logSize: 0, rows: [row('a'), row('b')], nextRowId: 'a', ...p }
 }
 function deps(p: Partial<ShortcutDeps> = {}): ShortcutDeps {
   return {
