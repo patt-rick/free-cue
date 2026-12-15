@@ -1,0 +1,52 @@
+import { resolveEndTime } from './timing'
+import type { Row } from './types'
+
+export type Planned = { start: number; end: number } | null
+
+/** Today's instant for venue-local "HH:MM:SS". */
+export function todayAt(hhmmss: string, now: number, offsetMin: number): number {
+  return resolveEndTime(hhmmss, now, offsetMin)
+}
+
+/**
+ * Chain planned start/end times down the list.
+ * - countdown/countup: start = cursor, end = start + duration
+ * - endtime: anchor, end fixed at its time of day
+ * - text: passes through (start = end = cursor)
+ * - stopwatch/clock/spacer: break the chain; the following rows get null until an endtime re-anchors it
+ */
+export function planSchedule(
+  rows: Row[],
+  scheduleStart: string | null,
+  now: number,
+  offsetMin: number,
+): Record<string, Planned> {
+  const out: Record<string, Planned> = {}
+  let cursor: number | null = scheduleStart ? todayAt(scheduleStart, now, offsetMin) : now
+  for (const r of rows) {
+    switch (r.type) {
+      case 'countdown':
+      case 'countup':
+        if (cursor == null) out[r.id] = null
+        else {
+          out[r.id] = { start: cursor, end: cursor + r.durationMs }
+          cursor += r.durationMs
+        }
+        break
+      case 'endtime': {
+        const ref = cursor ?? now
+        const end = r.endTime ? resolveEndTime(r.endTime, ref, offsetMin) : ref
+        out[r.id] = cursor == null ? { start: end, end } : { start: cursor, end }
+        cursor = end
+        break
+      }
+      case 'text':
+        out[r.id] = cursor == null ? null : { start: cursor, end: cursor }
+        break
+      default:
+        out[r.id] = null
+        cursor = null
+    }
+  }
+  return out
+}
