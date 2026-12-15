@@ -78,7 +78,7 @@ function reconcileRun(prevRows: Row[], list: ListState, ctx: Ctx): ListState {
 }
 
 function startRun(row: Row, at: number, ctx: Ctx): Run {
-  const run: Run = { rowId: row.id, startedAt: at, pausedAt: null, accumulatedPauseMs: 0, adjustMs: 0 }
+  const run: Run = { rowId: row.id, startedAt: at, pausedAt: null, accumulatedPauseMs: 0, adjustMs: 0, runId: newId() }
   if (row.type === 'endtime') run.scheduledEndAt = resolveEndTime(row.endTime ?? '00:00:00', at, ctx.offsetMin)
   if (speedAdjustable(row) && row.speed && row.speed !== 100) {
     run.speed = row.speed
@@ -114,7 +114,7 @@ export function startRow(
   const run = startRun(row, at, ctx)
   let plannedStartMs: number | null = null
   if (row.forceStart && row.startTime) plannedStartMs = resolveEndTime(row.startTime, at, ctx.offsetMin)
-  else if (list.autoSchedule) plannedStartMs = planSchedule(list.rows, list.scheduleStart, at, ctx.offsetMin)[row.id]?.start ?? null
+  else if (list.autoSchedule && list.scheduleStart) plannedStartMs = planSchedule(list.rows, list.scheduleStart, at, ctx.offsetMin)[row.id]?.start ?? null
   log.push(logEntry(type, row, at, { plannedStartMs, plannedDurationMs: plannedDuration(row, run) }))
   return { list: { ...list, run, nextRowId: nextRunnable(list.rows, row.id)?.id ?? null }, log }
 }

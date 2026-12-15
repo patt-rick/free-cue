@@ -17,6 +17,16 @@ export interface ManagerDeps {
 }
 
 const normIp = (ip: string | undefined) => (ip ?? '').replace(/^::ffff:/, '')
+const MAX_TCP_CLIENTS = 16
+const MAX_CMDS_PER_CHUNK = 64
+const MAX_BUFFERED = 64 * 1024
+
+interface TcpClient {
+  sock: net.Socket
+  subscribed: boolean
+  schedule(): void
+  close(): void
+}
 const allowed = (list: string[], ip: string | undefined) => list.length === 0 || list.includes(normIp(ip))
 
 /** Starts and stops the OSC and TCP listeners as settings change; relays engine events to OSC out. */
@@ -24,7 +34,7 @@ export class IntegrationManager {
   private udpIn: dgram.Socket | null = null
   private udpOut: dgram.Socket | null = null
   private tcp: net.Server | null = null
-  private tcpClients = new Set<net.Socket>()
+  private tcpClients = new Set<TcpClient>()
   private oscKey = ''
   private tcpKey = ''
   private queue: Promise<void> = Promise.resolve()
@@ -36,6 +46,13 @@ export class IntegrationManager {
     this.settings = d.engine.getShow().settings
     d.engine.on('event', (ev) => this.onCueEvent(ev))
     d.engine.on('settingsFull', (s) => this.apply(s))
+    // one engine listener fans state changes out to every TCP client
+    const fanOut = (listId?: string) => {
+      if (listId && listId !== d.engine.activeList().id) return
+      for (const c of this.tcpClients) c.schedule()
+    }
+    d.engine.on('list', (l) => fanOut(l.id))
+    d.engine.on('settings', () => fanOut())
   }
 
   getStatus(): IntegrationStatus {
@@ -64,6 +81,8 @@ export class IntegrationManager {
       this.tcpKey = tcpKey
       if (tcpKey) await this.startTcp(s)
     }
+    // a tightened allow-list applies to clients that are already connected
+    for (const c of [...this.tcpClients]) if (!allowed(s.tcp.allowFrom, c.sock.remoteAddress)) c.close()
   }
 
   // ---------------- OSC ----------------
@@ -91,6 +110,19 @@ export class IntegrationManager {
       })
       sock.bind(s.osc.inPort, s.osc.bind || '0.0.0.0', () => {
         this.udpIn = sock
+        sock.removeAllListeners('error')
+        sock.on('error', (err) => {
+          // a socket that dies later is reported, and comes back on the next settings change
+          this.d.warn(`OSC stopped: ${err.message}`)
+          this.status = { ...this.status, osc: { running: false, error: err.message } }
+          this.oscKey = ''
+          if (this.udpIn === sock) this.udpIn = null
+          try {
+            sock.close()
+          } catch {
+            /* already closed */
+          }
+        })
         this.status = { ...this.status, osc: { running: true } }
         this.d.log(`OSC listening on ${s.osc.bind}:${s.osc.inPort}`)
         resolve()
@@ -144,45 +176,48 @@ export class IntegrationManager {
     const server = this.tcp
     this.tcp = null
     this.status = { ...this.status, tcp: { running: false } }
-    for (const c of this.tcpClients) c.destroy()
+    for (const c of [...this.tcpClients]) c.close()
     this.tcpClients.clear()
     if (!server) return Promise.resolve()
     return new Promise((resolve) => server.close(() => resolve()))
   }
 
   private onTcpClient(sock: net.Socket): void {
-    if (!allowed(this.settings.tcp.allowFrom, sock.remoteAddress)) {
+    if (!allowed(this.settings.tcp.allowFrom, sock.remoteAddress) || this.tcpClients.size >= MAX_TCP_CLIENTS) {
       sock.destroy()
       return
     }
-    this.tcpClients.add(sock)
     sock.setEncoding('latin1')
     sock.setNoDelay(true)
-    let subscribed = this.settings.tcp.pushState
+    const engine = this.d.engine
     let lastSent = 0
     let pending: NodeJS.Timeout | null = null
-    const engine = this.d.engine
 
     const send = (obj: unknown) => {
-      if (!sock.destroyed) sock.write(JSON.stringify(obj) + '\n')
+      // a client that stops reading is not allowed to grow our memory
+      if (sock.destroyed || sock.writableLength > MAX_BUFFERED) return
+      sock.write(JSON.stringify(obj) + '\n')
     }
     const pushState = () => {
       pending = null
       lastSent = Date.now()
       send(compactState(engine.activeList(), Date.now()))
     }
-    const schedule = () => {
-      if (!subscribed || pending) return
-      const wait = Math.max(0, 200 - (Date.now() - lastSent))
-      pending = setTimeout(pushState, wait)
+    const client: TcpClient = {
+      sock,
+      subscribed: this.settings.tcp.pushState,
+      schedule: () => {
+        if (!client.subscribed || pending) return
+        pending = setTimeout(pushState, Math.max(0, 200 - (Date.now() - lastSent)))
+      },
+      close: () => sock.destroy(),
     }
-    const onList = (l: { id: string }) => l.id === engine.activeList().id && schedule()
-    const onSettings = () => schedule()
-    engine.on('list', onList)
-    engine.on('settings', onSettings)
-    const heartbeat = setInterval(() => subscribed && pushState(), 1000)
+    this.tcpClients.add(client)
+    const heartbeat = setInterval(() => client.subscribed && pushState(), 1000)
 
+    let budget = 0
     const framer = createFramer((name, arg) => {
+      if (++budget > MAX_CMDS_PER_CHUNK) return
       const list = engine.activeList()
       const action = tcpToAction(name, arg, list, engine.lists())
       switch (action.kind) {
@@ -199,27 +234,26 @@ export class IntegrationManager {
           this.d.onOutput(action.output, list.id)
           break
         case 'subscribe':
-          subscribed = action.on
-          if (subscribed) pushState()
+          client.subscribed = action.on
+          if (client.subscribed) pushState()
           break
         default:
           send({ error: 'unknown command', command: name })
       }
     })
 
-    const cleanup = () => {
-      engine.off('list', onList)
-      engine.off('settings', onSettings)
+    sock.on('data', (chunk: string) => {
+      budget = 0
+      if (!framer.push(chunk)) sock.destroy()
+      if (budget > MAX_CMDS_PER_CHUNK) send({ error: 'too many commands at once; the rest were ignored' })
+    })
+    sock.on('close', () => {
       clearInterval(heartbeat)
       if (pending) clearTimeout(pending)
-      this.tcpClients.delete(sock)
-    }
-    sock.on('data', (chunk: string) => {
-      if (!framer.push(chunk)) sock.destroy()
+      this.tcpClients.delete(client)
     })
-    sock.on('close', cleanup)
     sock.on('error', () => sock.destroy())
-    if (subscribed) pushState()
+    if (client.subscribed) pushState()
   }
 
   async close(): Promise<void> {

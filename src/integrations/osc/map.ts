@@ -10,6 +10,7 @@ export interface MappedOsc {
 }
 
 const MAX_TEXT = 500
+const MAX_MS = 99 * 3_600_000
 
 /** Find a row by its Cue label first, then by id. */
 export function findRowByCue(list: ListState | undefined, key: string | undefined): string | undefined {
@@ -76,8 +77,8 @@ export function oscToCommands(msg: OscMessage, resolveList: (id: string | null) 
       return one({ type: 'moveNext', dir: numArg(msg) === -1 ? -1 : 1 })
     case '/freecue/adjust': {
       const minutes = numArg(msg)
-      if (minutes === undefined || minutes === 0) return null
-      return one({ type: 'adjust', ms: Math.round(minutes * 60_000) })
+      if (minutes === undefined || minutes === 0 || !Number.isFinite(minutes)) return null
+      return one({ type: 'adjust', ms: Math.max(-MAX_MS, Math.min(MAX_MS, Math.round(minutes * 60_000))) })
     }
     case '/freecue/speed': {
       const delta = numArg(msg)

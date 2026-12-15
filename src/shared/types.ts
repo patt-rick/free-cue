@@ -46,6 +46,8 @@ export interface Run {
   speed?: number
   /** counter time consumed before the current speed segment (default 0) */
   baseMs?: number
+  /** identifies one run of a row (kept through speed changes) */
+  runId?: string
 }
 
 export type SoundId = 'chime' | 'beep' | 'double' | 'bell' | 'buzzer' | 'tick'

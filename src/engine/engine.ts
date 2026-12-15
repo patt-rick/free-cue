@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import type { CmdResult, Command, DesktopSettings, PublicSettings } from '../shared/protocol'
-import { SHOW_COMMANDS } from '../shared/protocol'
+import { CommandSchema, SHOW_COMMANDS } from '../shared/protocol'
 import { newList } from '../shared/defaults'
 import { computeTimer } from '../shared/timing'
 import type {
@@ -54,10 +54,13 @@ const LOG_TO_EVENT: Partial<Record<LogEntry['type'], CueEventType>> = {
 
 interface Watch {
   runKey: string
-  state: TimerState | null
+  /** highest alert announced for this run: 0 none, 1 alert1, 2 alert2 */
+  alerted: 0 | 1 | 2
   zero: boolean
   overtime: boolean
 }
+
+const alertLevel = (s: TimerState): 0 | 1 | 2 => (s === 'alert2' ? 2 : s === 'alert1' ? 1 : 0)
 
 export class Engine extends EventEmitter<EngineEvents> {
   private show: ShowState
@@ -142,22 +145,27 @@ export class Engine extends EventEmitter<EngineEvents> {
     this.emit('settings', this.publicSettings())
   }
 
-  dispatch(listId: string | null, cmd: Command): CmdResult {
+  dispatch(listId: string | null, raw: Command): CmdResult {
+    // Every caller (sockets, HTTP, OSC, TCP) goes through the schema, so nothing out of range is ever stored.
+    const parsed = CommandSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, error: 'invalid command' }
+    const cmd = parsed.data
     if (SHOW_COMMANDS.has(cmd.type)) return this.dispatchShow(cmd)
     const list = this.getList(listId) ?? (listId == null ? this.activeList() : undefined)
     if (!list) return { ok: false, error: 'no list' }
     const now = this.now()
     const res = applyCommand(list, cmd as ListCommand, { now, offsetMin: this.offset() })
     if (res.error) return { ok: false, error: res.error }
-    this.replaceList(this.withLog(res.list, res.log))
+    this.replaceList(this.withLog(res.list, res.log, list))
     return { ok: true, id: res.id }
   }
 
-  private withLog(list: ListState, log: LogEntry[] | undefined): ListState {
+  private withLog(list: ListState, log: LogEntry[] | undefined, before?: ListState): ListState {
     if (!log?.length) return list
     for (const e of log) {
       const type = LOG_TO_EVENT[e.type]
-      if (type) this.emitCue(list, type, e.rowId, e.t)
+      // a stop clears the run, so its time left comes from the list as it was
+      if (type) this.emitCue(type === 'stop' && before ? before : list, type, e.rowId, e.t)
     }
     const merged = [...list.log, ...log]
     return { ...list, log: merged.length > LOG_CAP ? merged.slice(merged.length - LOG_CAP) : merged }
@@ -251,19 +259,31 @@ export class Engine extends EventEmitter<EngineEvents> {
     }
     const row = list.rows.find((r) => r.id === run.rowId)
     if (!row) return
-    const key = `${run.rowId}:${run.startedAt}`
+    // runId survives speed changes (which move startedAt); older runs fall back to row + start
+    const key = run.runId ?? `${run.rowId}:${run.startedAt}`
     let w = this.watch.get(list.id)
     const v = computeTimer(row, run, now)
     if (!w || w.runKey !== key) {
       // a new run: remember where it is without firing for states it starts in
-      w = { runKey: key, state: v.state, zero: v.remainingMs != null && v.remainingMs <= 0, overtime: false }
+      const past = v.remainingMs != null && v.remainingMs <= 0
+      w = { runKey: key, alerted: alertLevel(v.state), zero: past, overtime: past && (v.remainingMs ?? 0) <= -1000 }
       this.watch.set(list.id, w)
       return
     }
-    if (v.state !== w.state && (v.state === 'alert1' || v.state === 'alert2') && v.phase === 'running') {
-      this.emitCue(list, v.state, row.id, now)
+    if (v.phase === 'running') {
+      const level = alertLevel(v.state)
+      // time added back above a threshold re-arms it; pausing does not
+      if (v.state === 'normal') w.alerted = 0
+      else if (level > 0 && level < w.alerted) w.alerted = level
+      if (level > w.alerted) {
+        w.alerted = level
+        this.emitCue(list, level === 2 ? 'alert2' : 'alert1', row.id, now)
+      }
+      if (v.remainingMs != null && v.remainingMs > 0 && w.zero && !run.ended) {
+        w.zero = false
+        w.overtime = false
+      }
     }
-    w.state = v.state
     if (!w.zero && v.remainingMs != null && v.remainingMs <= 0 && v.phase !== 'paused') {
       w.zero = true
       this.emit('event', { listId: list.id, type: 'zero', t: now, rowId: row.id, cue: row.cue, name: row.name, remainingMs: 0 })

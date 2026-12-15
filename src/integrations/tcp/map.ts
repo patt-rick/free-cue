@@ -14,6 +14,8 @@ export type TcpAction =
   | { kind: 'unknown' }
 
 const MAX_LINE = 4096
+const MAX_MS = 99 * 3_600_000
+const clampMs = (ms: number) => Math.max(-MAX_MS, Math.min(MAX_MS, ms))
 
 /** Split CueTimer's `$`-terminated ASCII commands out of a stream. Returns false on overflow (close the socket). */
 export function createFramer(onCommand: (name: string, arg: string | null) => void) {
@@ -65,9 +67,9 @@ export function tcpToAction(name: string, arg: string | null, list: ListState, l
     case 'subminute':
       return cmd({ type: 'adjust', ms: -60_000 })
     case 'addxminutes':
-      return Number.isFinite(n) && n > 0 ? cmd({ type: 'adjust', ms: Math.round(n * 60_000) }) : { kind: 'unknown' }
+      return Number.isFinite(n) && n > 0 ? cmd({ type: 'adjust', ms: clampMs(Math.round(n * 60_000)) }) : { kind: 'unknown' }
     case 'subxminutes':
-      return Number.isFinite(n) && n > 0 ? cmd({ type: 'adjust', ms: -Math.round(n * 60_000) }) : { kind: 'unknown' }
+      return Number.isFinite(n) && n > 0 ? cmd({ type: 'adjust', ms: clampMs(-Math.round(n * 60_000)) }) : { kind: 'unknown' }
     case 'addspeed':
       return cmd({ type: 'adjustSpeed', delta: 5 })
     case 'subspeed':
@@ -91,7 +93,7 @@ export function tcpToAction(name: string, arg: string | null, list: ListState, l
     case 'setduration': {
       const ms = arg ? parseDuration(arg) : null
       const target = list.run?.rowId ?? list.nextRowId
-      if (!ms || !target) return { kind: 'unknown' }
+      if (!ms || ms > MAX_MS || !target) return { kind: 'unknown' }
       return cmd({ type: 'updateRow', id: target, patch: { durationMs: ms } })
     }
     case 'select_list':

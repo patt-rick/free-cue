@@ -239,3 +239,74 @@ describe('report', () => {
     expect(rep.totalActual).toBe(15_000)
   })
 })
+
+describe('final review regressions', () => {
+  function engine(t: { now: number }) {
+    return new Engine({ initial: newShow(), now: () => t.now, offsetMin: () => 0 })
+  }
+
+  it('out-of-range commands from any caller are rejected before they reach the show', () => {
+    const e = engine({ now: 0 })
+    const id = e.dispatch(null, { type: 'addRow', rowType: 'countdown' }).id!
+    expect(e.dispatch(null, { type: 'updateRow', id, patch: { durationMs: 360_000_000 } }).error).toBe('invalid command')
+    expect(e.dispatch(null, { type: 'adjust', ms: -Infinity } as never).error).toBe('invalid command')
+    expect(e.getList(e.activeList().id)!.rows[0].durationMs).toBe(600_000)
+  })
+
+  it('pause/resume inside an alert zone, or a speed change, does not repeat the alert', () => {
+    const t = { now: 0 }
+    const e = engine(t)
+    const events: string[] = []
+    e.on('event', (ev) => events.push(ev.type))
+    const id = e.dispatch(null, { type: 'addRow', rowType: 'countdown', fields: { durationMs: 10_000, alert1Ms: 5_000, endAction: 'overtime' } }).id!
+    e.dispatch(null, { type: 'start', rowId: id })
+    for (t.now = 0; t.now <= 6_000; t.now += 100) e.tick()
+    e.dispatch(null, { type: 'pause' })
+    for (; t.now <= 7_000; t.now += 100) e.tick()
+    e.dispatch(null, { type: 'resume' })
+    e.dispatch(null, { type: 'adjustSpeed', delta: 5 })
+    for (; t.now <= 13_000; t.now += 100) e.tick()
+    e.dispatch(null, { type: 'adjustSpeed', delta: 5 })
+    for (; t.now <= 14_000; t.now += 100) e.tick()
+    expect(events.filter((x) => x === 'alert1')).toHaveLength(1)
+    expect(events.filter((x) => x === 'zero')).toHaveLength(1)
+    expect(events.filter((x) => x === 'overtime')).toHaveLength(1)
+  })
+
+  it('+1 min that lifts a timer back above its alert re-arms the alert', () => {
+    const t = { now: 0 }
+    const e = engine(t)
+    const events: string[] = []
+    e.on('event', (ev) => events.push(ev.type))
+    const id = e.dispatch(null, { type: 'addRow', rowType: 'countdown', fields: { durationMs: 10_000, alert1Ms: 5_000 } }).id!
+    e.dispatch(null, { type: 'start', rowId: id })
+    for (t.now = 0; t.now <= 6_000; t.now += 100) e.tick()
+    e.dispatch(null, { type: 'adjust', ms: 60_000 })
+    for (; t.now <= 66_000; t.now += 100) e.tick()
+    expect(events.filter((x) => x === 'alert1')).toHaveLength(2)
+  })
+
+  it('stop events carry the time that was left', () => {
+    const t = { now: 0 }
+    const e = engine(t)
+    const stops: (number | null)[] = []
+    e.on('event', (ev) => ev.type === 'stop' && stops.push(ev.remainingMs))
+    const id = e.dispatch(null, { type: 'addRow', rowType: 'countdown', fields: { durationMs: 60_000 } }).id!
+    e.dispatch(null, { type: 'start', rowId: id })
+    t.now = 20_000
+    e.dispatch(null, { type: 'stop' })
+    expect(stops).toEqual([40_000])
+  })
+
+  it('the report keeps an overtime row open until it is stopped', () => {
+    const t = { now: 0 }
+    const e = engine(t)
+    const id = e.dispatch(null, { type: 'addRow', rowType: 'countdown', fields: { durationMs: 10_000, endAction: 'overtime' } }).id!
+    e.dispatch(null, { type: 'start', rowId: id })
+    for (t.now = 0; t.now <= 14_000; t.now += 100) e.tick()
+    e.dispatch(null, { type: 'stop' })
+    const rep = buildReport(e.getLog(null), t.now)
+    expect(rep.rows).toHaveLength(1)
+    expect(rep.rows[0].overUnder).toBeGreaterThanOrEqual(4_000)
+  })
+})

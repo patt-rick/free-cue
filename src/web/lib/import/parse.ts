@@ -1,6 +1,8 @@
 import { parseDuration, parseTimeOfDay } from '../../../shared/format'
 import type { EndAction, RowFields, RowType } from '../../../shared/types'
 
+const MAX_MS = 99 * 3_600_000
+
 /** RFC 4180-ish CSV/TSV parser with delimiter detection among comma, semicolon and tab. */
 export function parseDelimited(text: string): string[][] {
   const src = text.replace(/^\uFEFF/, '')
@@ -163,8 +165,12 @@ export function mapRows(data: unknown[][], fields: Field[], opts: MapOptions): M
     const str = (f: Field) => String(get(f) ?? '').trim()
     const line = i + 1
     if (cells.every((c) => String(c ?? '').trim() === '')) return
-    const durationMs = get('duration') !== undefined ? durationCell(get('duration'), opts.colonAs) : null
+    let durationMs = get('duration') !== undefined ? durationCell(get('duration'), opts.colonAs) : null
     if (str('duration') && durationMs == null) errors.push({ line, message: `Duration "${str('duration')}" is not a time` })
+    if (durationMs != null && durationMs > MAX_MS) {
+      errors.push({ line, message: `Duration "${str('duration')}" is longer than 99 hours` })
+      durationMs = null
+    }
     const endTime = str('endTime') || get('endTime') instanceof Date ? timeCell(get('endTime')) : null
     let type = typeFrom(str('type'))
     if (!type) {
@@ -181,8 +187,8 @@ export function mapRows(data: unknown[][], fields: Field[], opts: MapOptions): M
     }
     const a1 = str('alert1') ? durationCell(get('alert1'), 'ms') : null
     const a2 = str('alert2') ? durationCell(get('alert2'), 'ms') : null
-    if (a1 != null) row.alert1Ms = a1
-    if (a2 != null) row.alert2Ms = a2
+    if (a1 != null && a1 <= MAX_MS) row.alert1Ms = a1
+    if (a2 != null && a2 <= MAX_MS) row.alert2Ms = a2
     const ea = endActionFrom(str('endAction'))
     if (ea) row.endAction = ea
     const sp = Number(str('speed').replace('%', ''))

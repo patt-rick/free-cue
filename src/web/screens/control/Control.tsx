@@ -43,8 +43,9 @@ export function Control({ initialListId }: { initialListId: string | null }) {
   const activeListId = show.settings?.activeListId ?? null
   useEffect(() => {
     if (!isDesktop || !activeListId) return
-    if (lastActive.current !== null && activeListId !== lastActive.current && list && activeListId !== list.id) show.switchList(activeListId)
-    lastActive.current = activeListId
+    // follow external changes, and on first load make sure the tab matches the active list
+    if (list && activeListId !== list.id && (lastActive.current === null || activeListId !== lastActive.current)) show.switchList(activeListId)
+    if (list) lastActive.current = activeListId
   }, [isDesktop, activeListId, list, show])
 
   // Pasting spreadsheet cells anywhere outside a text field opens the import dialog.

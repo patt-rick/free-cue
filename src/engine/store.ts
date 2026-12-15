@@ -16,6 +16,7 @@ const RunSchema = z.object({
   overtimeNotified: z.boolean().optional(),
   speed: z.number().optional(),
   baseMs: z.number().optional(),
+  runId: z.string().optional(),
 })
 
 const LogEntrySchema = z.object({

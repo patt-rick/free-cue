@@ -73,6 +73,8 @@ export function buildReport(log: LogEntry[], now: number): Report {
         break
       case 'stop':
       case 'end':
+        // overtime/repeat reach zero but keep running; the row closes on its real stop
+        if (e.type === 'end' && e.detail === 'continues') break
         if (open && open.rowId === e.rowId) close(e.t)
         break
       default:

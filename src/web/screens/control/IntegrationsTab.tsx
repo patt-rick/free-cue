@@ -61,6 +61,13 @@ export function IntegrationsTab({ toast }: { toast(t: string, k?: ToastKind): vo
   const { send, desktopSettings: ds, settings } = useShowContext()
   const [status, setStatus] = useState<IntegrationStatus | null>(null)
   const [target, setTarget] = useState({ host: '', port: '53000' })
+  const [lanIp, setLanIp] = useState<string | null>(null)
+  useEffect(() => {
+    void fetch('/api/share')
+      .then((r) => r.json())
+      .then((d: { ips: string[] }) => setLanIp(d.ips[0] ?? null))
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
     const b = bridge()
@@ -76,7 +83,8 @@ export function IntegrationsTab({ toast }: { toast(t: string, k?: ToastKind): vo
   const osc = ds.osc
   const tcp = ds.tcp
   const api = ds.api
-  const host = location.hostname || '127.0.0.1'
+  // examples should work from another machine (Stream Deck, Companion), so use the LAN address
+  const host = lanIp ?? (location.hostname || '127.0.0.1')
   const base = `http://${host}:${settings?.port ?? 4410}`
   const pinNote = ds.controlPin ? ' The control PIN does not protect it.' : ''
 

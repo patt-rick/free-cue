@@ -65,7 +65,9 @@ export function tickList(list: ListState, ctx: Ctx): TickResult {
   const sp = row.type === 'endtime' ? 1 : speedOf(run)
   const endAt = Math.round(ctx.now + v.remainingMs / sp)
   const bump = (l: ListState, log: LogEntry[] = []): TickResult => ({ list: { ...l, rev: list.rev + 1 }, log })
-  const ended = logEntry('end', row, endAt)
+  // overtime and repeat keep the row running: mark the end so the report waits for the real stop
+  const continues = row.endAction === 'overtime' || (row.endAction === 'repeat' && (row.type === 'countdown' || row.type === 'countup') && row.durationMs >= 1000)
+  const ended = logEntry('end', row, endAt, continues ? { detail: 'continues' } : {})
 
   switch (row.endAction) {
     case 'overtime':

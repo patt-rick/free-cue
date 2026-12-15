@@ -106,10 +106,10 @@ if (!app.requestSingleInstanceLock()) {
     void integrations.apply(engine.getShow().settings)
 
     registerIpc({ integrations, baseUrl, engine, outputs, token, port: () => server.port, version: app.getVersion(), log: say })
-    outputs.createControl(engine.resolveList(null).id)
+    outputs.createControl(engine.activeList().id)
 
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) outputs?.createControl(engine.resolveList(null).id)
+      if (BrowserWindow.getAllWindows().length === 0) outputs?.createControl(engine.activeList().id)
     })
 
     app.on('before-quit', () => {

@@ -9,6 +9,7 @@ import type { ToastKind } from './Toasts'
 
 const FIELDS = Object.keys(FIELD_LABEL) as Field[]
 const CHUNK = 200
+const MAX_ROWS = 2000
 
 async function readFile(file: File): Promise<unknown[][]> {
   if (/\.xlsx$/i.test(file.name)) {
@@ -54,15 +55,25 @@ export function ImportDialog({
 
   const doImport = async () => {
     if (!result.rows.length || !list) return
+    const total = (mode === 'replace' ? 0 : list.rows.length) + result.rows.length
+    if (total > MAX_ROWS) {
+      toast(`A list can hold ${MAX_ROWS} rows; this import would make ${total}.`, 'error')
+      return
+    }
     setBusy(true)
     const importId = `imp-${Date.now()}`
     let ok = true
+    let sent = 0
     for (let i = 0; i < result.rows.length; i += CHUNK) {
       const res = await send({ type: 'appendRows', rows: result.rows.slice(i, i + CHUNK), replace: mode === 'replace', importId })
       if (!res.ok) {
         ok = false
+        // all chunks of one import are a single undo step: take back the part that went in
+        if (sent > 0) await send({ type: 'undo' })
+        toast(`Import stopped: ${res.error ?? 'unknown error'}. Nothing was changed.`, 'error')
         break
       }
+      sent++
     }
     if (ok && opts.startTimes === 'plan' && result.scheduleStart) {
       await send({ type: 'setScheduleStart', time: result.scheduleStart })
