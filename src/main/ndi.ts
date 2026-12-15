@@ -52,6 +52,8 @@ export function resetNdiProbe(): void {
 }
 
 export const NDI_FPS = 30
+export const NDI_W = 1920
+export const NDI_H = 1080
 
 /** Map a BGRA bitmap from Chromium's offscreen renderer to an NDI video frame. */
 export function toNdiFrame(
@@ -97,28 +99,30 @@ export class NdiOutput {
   async start(importer: Importer = defaultImporter): Promise<void> {
     const lib = await importer()
     this.sender = await lib.send({ name: this.name, clockVideo: true })
+    // Windows clamps windows to the screen's work area, so render at 960×540 CSS px with a device scale of 2:
+    // exactly 1920×1080 pixels on any display, whatever its scaling.
     const win = new BrowserWindow({
       show: false,
-      width: 1920,
-      height: 1080,
+      width: NDI_W / 2,
+      height: NDI_H / 2,
       transparent: true,
       frame: false,
       useContentSize: true,
-      webPreferences: { offscreen: true, backgroundThrottling: false, sandbox: true, contextIsolation: true },
+      webPreferences: { offscreen: { deviceScaleFactor: 2 }, backgroundThrottling: false, sandbox: true, contextIsolation: true },
     })
     this.win = win
     win.webContents.setFrameRate(NDI_FPS)
     let checkedSize = false
     win.webContents.on('paint', (_e, _dirty, image) => {
-      const size = image.getSize()
-      if (!checkedSize) {
-        checkedSize = true
-        // HiDPI screens make offscreen bitmaps larger than the window; shrink the window so frames are 1920×1080.
-        if (size.width !== 1920 && size.width > 0) {
-          const f = size.width / 1920
-          win.setContentSize(Math.round(1920 / f), Math.round(1080 / f))
-        }
+      let size = image.getSize()
+      if (size.width === 0) return
+      if (size.width !== NDI_W || size.height !== NDI_H) {
+        // Display scaling and screen-size clamping change the offscreen bitmap size; always send 1920×1080.
+        if (!checkedSize) this.log(`NDI: rendering at ${size.width}×${size.height}, scaling to ${NDI_W}×${NDI_H}`)
+        image = image.resize({ width: NDI_W, height: NDI_H, quality: 'good' })
+        size = { width: NDI_W, height: NDI_H }
       }
+      checkedSize = true
       this.latest = { data: image.toBitmap(), size }
     })
     win.webContents.on('render-process-gone', () => win.webContents.reload())

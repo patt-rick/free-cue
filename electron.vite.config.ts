@@ -7,7 +7,13 @@ const backend = 'http://127.0.0.1:4410'
 export default defineConfig({
   main: {
     plugins: [externalizeDepsPlugin()],
-    build: { rollupOptions: { input: { index: resolve(__dirname, 'src/main/index.ts') } } },
+    build: {
+      rollupOptions: {
+        input: { index: resolve(__dirname, 'src/main/index.ts') },
+        // native NDI addon (optional dependency): load from node_modules at runtime, never bundle
+        external: ['@stagetimerio/grandiose'],
+      },
+    },
   },
   preload: {
     plugins: [externalizeDepsPlugin()],
