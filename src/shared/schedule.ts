@@ -34,8 +34,8 @@ export function planSchedule(
         }
         break
       case 'endtime': {
-        const ref = cursor ?? now
-        const end = r.endTime ? resolveEndTime(r.endTime, ref, offsetMin) : ref
+        const ref: number = cursor ?? now
+        const end: number = r.endTime ? resolveEndTime(r.endTime, ref, offsetMin) : ref
         out[r.id] = cursor == null ? { start: end, end } : { start: cursor, end }
         cursor = end
         break
