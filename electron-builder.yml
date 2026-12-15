@@ -1,0 +1,23 @@
+appId: app.freecue
+productName: FreeCue
+copyright: Copyright © 2026 FreeCue contributors
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**
+  - package.json
+asarUnpack:
+  - "**/node_modules/@stagetimerio/grandiose/**"
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.png
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: FreeCue
+  artifactName: FreeCue-Setup-${version}.exe
