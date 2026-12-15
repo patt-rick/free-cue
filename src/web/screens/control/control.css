@@ -1294,3 +1294,10 @@ select.invalid {
   white-space: pre-wrap;
   word-break: break-all;
 }
+.fc-allow {
+  margin-top: 6px;
+}
+.fc-allow input {
+  flex: 1;
+  max-width: 320px;
+}

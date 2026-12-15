@@ -31,6 +31,27 @@ function PortInput({ value, onSave, label }: { value: number; onSave(p: number):
   )
 }
 
+const IP = /^(\d{1,3}\.){3}\d{1,3}$/
+
+function AllowFrom({ value, onSave }: { value: string[]; onSave(v: string[]): void }) {
+  return (
+    <label className="fc-inline fc-small fc-allow">
+      Only accept from
+      <input
+        key={value.join(',')}
+        defaultValue={value.join(', ')}
+        placeholder="any address"
+        aria-label="Allowed addresses"
+        onBlur={(e) => {
+          const ips = e.target.value.split(/[\s,]+/).filter(Boolean)
+          if (ips.every((ip) => IP.test(ip)) && ips.join(',') !== value.join(',')) onSave(ips)
+          else if (!ips.every((ip) => IP.test(ip))) e.target.value = value.join(', ')
+        }}
+      />
+    </label>
+  )
+}
+
 function Status({ s }: { s: { running: boolean; error?: string } | undefined }) {
   if (!s) return null
   return <span className={`fc-status ${s.running ? 'on' : s.error ? 'err' : ''}`}>{s.running ? 'Running' : s.error ? `Not running: ${s.error}` : 'Off'}</span>
@@ -86,7 +107,13 @@ export function IntegrationsTab({ toast }: { toast(t: string, k?: ToastKind): vo
             Listen on UDP <PortInput label="OSC port" value={osc.inPort} onSave={(p) => set({ osc: { inPort: p } })} />
           </span>
         </div>
-        {osc.enabled && <p className="fc-warn fc-small">Anything on your network can send OSC to FreeCue.{pinNote}</p>}
+        <AllowFrom value={osc.allowFrom} onSave={(v) => set({ osc: { allowFrom: v } })} />
+        {osc.enabled && (
+          <p className="fc-warn fc-small">
+            {osc.allowFrom.length ? 'Only the listed addresses can send OSC to FreeCue.' : 'Anything on your network can send OSC to FreeCue.'}
+            {pinNote}
+          </p>
+        )}
         <h5>Send to</h5>
         {osc.targets.map((t, i) => (
           <div key={i} className="fc-inline fc-target">
@@ -151,7 +178,13 @@ export function IntegrationsTab({ toast }: { toast(t: string, k?: ToastKind): vo
         <label className="fc-inline fc-small">
           <input type="checkbox" checked={tcp.pushState} onChange={(e) => set({ tcp: { pushState: e.target.checked } })} /> Send state to connected clients
         </label>
-        {tcp.enabled && <p className="fc-warn fc-small">Anyone on your network can control the show through this port.{pinNote}</p>}
+        <AllowFrom value={tcp.allowFrom} onSave={(v) => set({ tcp: { allowFrom: v } })} />
+        {tcp.enabled && (
+          <p className="fc-warn fc-small">
+            {tcp.allowFrom.length ? 'Only the listed addresses can connect.' : 'Anyone on your network can control the show through this port.'}
+            {pinNote}
+          </p>
+        )}
       </section>
 
       <section>
