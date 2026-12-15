@@ -74,7 +74,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     return res
   })
 
-  app.get<{ Params: { file: string } }>('/assets/:file', async (req, reply) => {
+  app.get<{ Params: { file: string } }>('/media/:file', async (req, reply) => {
     const name = req.params.file
     if (!ASSET_NAME.test(name)) return reply.code(404).send()
     const file = path.join(opts.assetsDir, name)

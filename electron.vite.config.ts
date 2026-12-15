@@ -24,7 +24,7 @@ export default defineConfig({
       proxy: {
         '/socket.io': { target: backend, ws: true },
         '/api': backend,
-        '/assets': backend,
+        '/media': backend,
       },
     },
   },

@@ -1,0 +1,95 @@
+.fc-presenter {
+  position: fixed;
+  inset: 0;
+  background: #111;
+  color: #eee;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  user-select: none;
+}
+.fc-pr-controls {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 8px 8px;
+  background: #1d1d1f;
+  border-bottom: 1px solid #333;
+  -webkit-app-region: drag;
+  max-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  opacity: 0;
+  transition: max-height 160ms ease, opacity 160ms ease, padding 160ms ease;
+}
+.fc-presenter:hover .fc-pr-controls,
+.fc-presenter:focus-within .fc-pr-controls {
+  max-height: 120px;
+  padding-top: 6px;
+  padding-bottom: 8px;
+  opacity: 1;
+}
+.fc-pr-drag {
+  height: 6px;
+  margin: 0 auto;
+  width: 48px;
+  border-radius: 3px;
+  background: #444;
+}
+.fc-pr-presets,
+.fc-pr-buttons {
+  display: flex;
+  gap: 6px;
+}
+.fc-pr-presets button,
+.fc-pr-buttons button {
+  -webkit-app-region: no-drag;
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid #3a3a3c;
+  background: #2a2a2d;
+  color: #f2f2f2;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.fc-pr-buttons button {
+  height: 34px;
+}
+.fc-pr-presets button:hover:not(:disabled),
+.fc-pr-buttons button:hover:not(:disabled) {
+  background: #38383c;
+}
+.fc-pr-buttons button.start {
+  background: #e53935;
+  border-color: #e53935;
+}
+.fc-pr-buttons button.active {
+  background: #1e88e5;
+  border-color: #1e88e5;
+}
+.fc-pr-presets button:disabled,
+.fc-pr-buttons button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.fc-pr-face {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  -webkit-app-region: drag;
+}
+.fc-pr-face .fc-display {
+  position: absolute;
+  cursor: default;
+}
+.fc-pr-note {
+  padding: 16px;
+  font-size: 13px;
+  color: #aaa;
+}

@@ -29,7 +29,7 @@ const ColorsSchema = z.object({
   idle: StateColorsSchema, normal: StateColorsSchema, alert1: StateColorsSchema,
   alert2: StateColorsSchema, overtime: StateColorsSchema, paused: StateColorsSchema,
 })
-const asset = z.string().regex(/^\/assets\/[a-f0-9]{16}\.(png|jpg|webp)$/)
+const asset = z.string().regex(/^\/media\/[a-f0-9]{16}\.(png|jpg|webp)$/)
 
 export const DisplayStyleSchema = z.object({
   colors: ColorsSchema,

@@ -21,7 +21,7 @@ export function saveAsset(dir: string, data: Buffer): { url: string } | { error:
   const name = `${crypto.createHash('sha256').update(data).digest('hex').slice(0, 16)}.${ext}`
   const file = path.join(dir, name)
   if (!fs.existsSync(file)) fs.writeFileSync(file, data)
-  return { url: `/assets/${name}` }
+  return { url: `/media/${name}` }
 }
 
 export const MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }

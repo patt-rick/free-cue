@@ -124,7 +124,7 @@ describe('server', () => {
     const evil = await fetch(`${url}/api/health`, { headers: { origin: 'http://evil.example' } })
     expect(evil.status).toBe(403)
     expect((await fetch(`${url}/api/health`)).status).toBe(200)
-    expect((await fetch(`${url}/assets/..%2Fshow.json`)).status).toBe(404)
+    expect((await fetch(`${url}/media/..%2Fshow.json`)).status).toBe(404)
   })
 
   it('asset upload requires the token and an image', async () => {
@@ -136,7 +136,7 @@ describe('server', () => {
       method: 'POST', headers: { 'content-type': 'image/png', 'x-freecue-token': TOKEN }, body: png,
     })
     const body = (await ok.json()) as { url: string }
-    expect(body.url).toMatch(/^\/assets\/[a-f0-9]{16}\.png$/)
+    expect(body.url).toMatch(/^\/media\/[a-f0-9]{16}\.png$/)
     const served = await fetch(url + body.url)
     expect(served.headers.get('x-content-type-options')).toBe('nosniff')
     const notImage = await fetch(`${url}/api/assets`, {

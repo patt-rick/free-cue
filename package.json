@@ -13,7 +13,9 @@
     "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit",
     "test": "vitest run",
     "lint": "eslint src tests",
-    "dist": "npm run build && electron-builder --win"
+    "dist": "npm run build && electron-builder --win",
+    "serve": "tsx scripts/serve.ts",
+    "e2e": "npm run build && node tests/e2e/smoke.mjs"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",
@@ -45,6 +47,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "jsdom": "^31.3.0",
     "playwright-core": "^1.66.0",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.76.0",
     "vite": "^8.4.4",

@@ -1,0 +1,119 @@
+.fc-display {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  user-select: none;
+  cursor: none;
+  transition: background-color 180ms linear;
+  font-variant-numeric: tabular-nums;
+}
+.fc-display[data-state='paused'] .fc-digits,
+.fc-display[data-state='idle'] .fc-digits {
+  opacity: 0.92;
+}
+.fc-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  pointer-events: none;
+}
+.fc-top {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 3vmin;
+  padding: 2.6vmin 3.4vmin 0;
+  min-height: 9vmin;
+}
+.fc-clock {
+  opacity: 0.85;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+.fc-message {
+  flex: 1;
+  font-size: 5vmin;
+  line-height: 1.1;
+  font-weight: 500;
+  white-space: pre-wrap;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.fc-logo {
+  margin-left: auto;
+  max-height: 11vmin;
+  max-width: 22vw;
+  object-fit: contain;
+}
+.fc-center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+.fc-digits {
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  text-shadow: -0.012em -0.012em 0 rgba(0, 0, 0, 0.25);
+}
+.fc-name {
+  margin-top: 1.5vmin;
+  font-weight: 500;
+  opacity: 0.9;
+  max-width: 90vw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fc-name.fc-cued {
+  opacity: 0.55;
+}
+.fc-fullmessage {
+  font-size: 9vmin;
+  line-height: 1.12;
+  text-align: center;
+  padding: 0 5vw;
+  white-space: pre-wrap;
+  max-height: 78vh;
+  overflow: hidden;
+}
+.fc-progress {
+  position: relative;
+  margin: 0 auto 3.4vmin;
+  width: 90%;
+  height: 5.5vh;
+  border-radius: 1.2vh;
+  border: 0.25vh solid rgba(160, 160, 160, 0.8);
+  background: #4caf50;
+  overflow: hidden;
+}
+.fc-progress-used {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #0b0b0b;
+  transition: width 120ms linear;
+}
+.fc-offline {
+  position: absolute;
+  right: 1.2vmin;
+  bottom: 1.2vmin;
+  width: 1.6vmin;
+  height: 1.6vmin;
+  border-radius: 50%;
+  background: #ff3b30;
+  box-shadow: 0 0 0 0.4vmin rgba(0, 0, 0, 0.5);
+}
+html.fc-transparent,
+html.fc-transparent body {
+  background: transparent !important;
+}
