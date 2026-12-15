@@ -117,3 +117,29 @@ html.fc-transparent,
 html.fc-transparent body {
   background: transparent !important;
 }
+.fc-sound-chip {
+  position: fixed;
+  left: 1.2vmin;
+  bottom: 1.2vmin;
+  z-index: 5;
+  padding: 0.6vmin 1.2vmin;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(40, 40, 40, 0.85);
+  color: #ddd;
+  font: 500 max(11px, 1.6vmin) system-ui, sans-serif;
+  cursor: pointer;
+  animation: fc-chip-fade 5s ease forwards;
+}
+.fc-sound-chip:hover {
+  opacity: 1 !important;
+}
+@keyframes fc-chip-fade {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.2;
+  }
+}

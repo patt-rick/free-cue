@@ -1,4 +1,5 @@
-import { useEffect, type CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
+import { unlockAudio, useSoundCues } from '../../lib/sound'
 import { formatClock } from '../../../shared/format'
 import { defaultStyle } from '../../../shared/defaults'
 import type { PublicSettings } from '../../../shared/protocol'
@@ -123,5 +124,20 @@ export function Display({ listId, output }: { listId: string | null; output: str
     return () => window.removeEventListener('keydown', onKey)
   }, [output])
 
-  return <DisplayView list={show.list} settings={show.settings} status={show.status} now={now} output={output} />
+  // Browser displays play sound cues (the desktop app plays them once, in its control window).
+  const soundOff = /[?&]sound=off(&|$)/.test(location.hash)
+  const playsSound = !bridge() && !soundOff && output !== 'ndi' && output !== 'preview'
+  const { blocked } = useSoundCues(playsSound && show.status === 'ok', show.onEvent, show.list?.style.sounds)
+  const [unlocked, setUnlocked] = useState(false)
+
+  return (
+    <>
+      <DisplayView list={show.list} settings={show.settings} status={show.status} now={now} output={output} />
+      {blocked && !unlocked && (
+        <button className="fc-sound-chip" onClick={() => void unlockAudio().then(() => setUnlocked(true))} title="This browser needs a tap before it can play sounds">
+          🔇 Tap for sound
+        </button>
+      )}
+    </>
+  )
 }

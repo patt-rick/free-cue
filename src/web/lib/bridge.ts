@@ -26,8 +26,10 @@ export interface FreecueBridge {
     exportList(listId: string): Promise<{ ok: boolean }>
     exportCsv(listId: string): Promise<{ ok: boolean }>
     importList(listId: string): Promise<{ ok: boolean; rows?: number; error?: string }>
+    saveText(name: string, text: string): Promise<{ ok: boolean }>
   }
   info(): Promise<{ version: string; port: number }>
+  integrationsStatus(): Promise<import('../../shared/protocol').IntegrationStatus | null>
 }
 
 declare global {

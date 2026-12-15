@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { io, type Socket } from 'socket.io-client'
-import type { CmdResult, Command, HelloAck, PublicSettings } from '../../shared/protocol'
-import type { ListSummary, PublicList, Role } from '../../shared/types'
+import type { CmdResult, Command, DesktopSettings, HelloAck, PublicSettings } from '../../shared/protocol'
+import type { CueEvent, ListSummary, LogEntry, PublicList, Role } from '../../shared/types'
+import type { Report } from '../../engine/report'
 import { bridge } from '../lib/bridge'
 import { syncClock } from './clock'
 
@@ -13,7 +14,12 @@ export interface ShowApi {
   lists: ListSummary[]
   settings: PublicSettings | null
   desktop: boolean
+  /** integration settings, desktop window only */
+  desktopSettings: DesktopSettings | null
   send(cmd: Command, listId?: string | null): Promise<CmdResult>
+  /** subscribe to cue events (start, alerts, zero…) for the current list */
+  onEvent(cb: (e: CueEvent) => void): () => void
+  fetchLog(): Promise<{ log: LogEntry[]; report: Report } | null>
   switchList(id: string): void
   submitPin(pin: string): void
 }
@@ -26,6 +32,8 @@ export function useShow(opts: { listId: string | null; role: Role }): ShowApi {
   const [lists, setLists] = useState<ListSummary[]>([])
   const [settings, setSettings] = useState<PublicSettings | null>(null)
   const [desktop, setDesktop] = useState(false)
+  const [desktopSettings, setDesktopSettings] = useState<DesktopSettings | null>(null)
+  const eventSubs = useRef(new Set<(e: CueEvent) => void>())
   const sock = useRef<Socket | null>(null)
   const listIdRef = useRef<string | null>(opts.listId)
   const offlineTimer = useRef<number | null>(null)
@@ -43,6 +51,7 @@ export function useShow(opts: { listId: string | null; role: Role }): ShowApi {
     }
     if (ack.lists) setLists(ack.lists)
     if (ack.settings) setSettings(ack.settings)
+    if (ack.desktopSettings) setDesktopSettings(ack.desktopSettings)
   }, [])
 
   const hello = useCallback(() => {
@@ -88,6 +97,10 @@ export function useShow(opts: { listId: string | null; role: Role }): ShowApi {
       if (l.id === listIdRef.current) setList(l)
     })
     s.on('show:lists', (ls: ListSummary[]) => setLists(ls))
+    s.on('desktop:settings', (ds: DesktopSettings) => setDesktopSettings(ds))
+    s.on('list:event', (ev: CueEvent) => {
+      if (ev.listId === listIdRef.current) eventSubs.current.forEach((cb) => cb(ev))
+    })
     s.on('settings', (st: PublicSettings) => setSettings(st))
     s.on('list:moved', (m: { listId: string; list: PublicList }) => {
       listIdRef.current = m.listId
@@ -130,7 +143,26 @@ export function useShow(opts: { listId: string | null; role: Role }): ShowApi {
     [hello],
   )
 
-  return { status, list, lists, settings, desktop, send, switchList, submitPin }
+  const onEvent = useCallback((cb: (e: CueEvent) => void) => {
+    eventSubs.current.add(cb)
+    return () => {
+      eventSubs.current.delete(cb)
+    }
+  }, [])
+
+  const fetchLog = useCallback(
+    () =>
+      new Promise<{ log: LogEntry[]; report: Report } | null>((resolve) => {
+        const s = sock.current
+        if (!s?.connected) return resolve(null)
+        s.emit('log:get', { listId: listIdRef.current }, (r: { ok: boolean; log: LogEntry[]; report: Report }) =>
+          resolve(r?.ok ? { log: r.log, report: r.report } : null),
+        )
+      }),
+    [],
+  )
+
+  return { status, list, lists, settings, desktop, desktopSettings, send, switchList, submitPin, onEvent, fetchLog }
 }
 
 export const ShowContext = createContext<ShowApi | null>(null)

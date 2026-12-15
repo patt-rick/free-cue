@@ -22,8 +22,10 @@ const api = {
     exportList: (listId: string) => ipcRenderer.invoke('file:exportList', listId),
     exportCsv: (listId: string) => ipcRenderer.invoke('file:exportCsv', listId),
     importList: (listId: string) => ipcRenderer.invoke('file:importList', listId),
+    saveText: (name: string, text: string) => ipcRenderer.invoke('file:saveText', name, text),
   },
   info: () => ipcRenderer.invoke('app:info'),
+  integrationsStatus: () => ipcRenderer.invoke('integrations:status'),
 }
 
 contextBridge.exposeInMainWorld('freecue', api)

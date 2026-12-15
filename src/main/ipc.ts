@@ -6,6 +6,7 @@ import { ListFileSchema } from '../shared/protocol'
 import type { OutputKind, OutputManager } from './windows'
 
 export interface IpcDeps {
+  integrations: { getStatus(): import('../shared/protocol').IntegrationStatus }
   /** origin + path the app's own pages are served from */
   baseUrl: () => string
   engine: Engine
@@ -115,6 +116,15 @@ export function registerIpc(d: IpcDeps): void {
     } catch (err) {
       return { ok: false, error: `Could not read the file: ${(err as Error).message}` }
     }
+  })
+
+  ipcMain.handle('integrations:status', (e) => (isControl(e) ? d.integrations.getStatus() : null))
+  ipcMain.handle('file:saveText', async (e, name: string, text: string) => {
+    if (!isControl(e) || typeof name !== 'string' || typeof text !== 'string') return { ok: false }
+    const res = await dialog.showSaveDialog(win(e)!, { defaultPath: name.replace(/[\\/:*?"<>|]/g, '_') })
+    if (res.canceled || !res.filePath) return { ok: false }
+    fs.writeFileSync(res.filePath, text)
+    return { ok: true }
   })
 
   ipcMain.handle('app:info', () => ({ version: d.version, port: d.port() }))

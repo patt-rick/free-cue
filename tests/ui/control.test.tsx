@@ -71,7 +71,7 @@ describe('keyboard shortcuts', () => {
 describe('row dialog validation', () => {
   const base = {
     type: 'countdown' as const, cue: '', name: 'x', duration: '5:00', endTime: '', alert1On: true, alert1: '1:00',
-    alert2On: false, alert2: '0:30', endAction: 'hold' as const, duplicates: '1',
+    alert2On: false, alert2: '0:30', endAction: 'hold' as const, duplicates: '1', speed: '100', forceStart: false, startTime: '',
   }
   it('parses a valid countdown', () => {
     const r = validate(base)

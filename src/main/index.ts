@@ -6,6 +6,8 @@ import { createSaver, loadShow } from '../engine/store'
 import { newToken } from '../server/auth'
 import { startServer, type RunningServer } from '../server/server'
 import { registerIpc } from './ipc'
+import { IntegrationManager } from '../integrations/manager'
+import type { OutputKind } from '../integrations/tcp/map'
 import { OutputManager } from './windows'
 
 log.initialize()
@@ -48,6 +50,8 @@ if (!app.requestSingleInstanceLock()) {
     const ticker = setInterval(() => engine.tick(), 100)
 
     const token = newToken()
+    // outputs exist only once the server is up; integrations and the API toggle them through this
+    const toggleOutput = (kind: OutputKind, listId: string) => outputs?.toggle(kind, listId)
     let server: RunningServer
     try {
       server = await startServer({
@@ -57,6 +61,8 @@ if (!app.requestSingleInstanceLock()) {
         assetsDir: path.join(dataDir, 'assets'),
         token,
         log: say,
+        version: app.getVersion(),
+        onOutput: toggleOutput,
       })
     } catch (err) {
       dialog.showErrorBox(
@@ -96,7 +102,10 @@ if (!app.requestSingleInstanceLock()) {
       })
     })
 
-    registerIpc({ baseUrl, engine, outputs, token, port: () => server.port, version: app.getVersion(), log: say })
+    const integrations = new IntegrationManager({ engine, onOutput: toggleOutput, log: say, warn: (m) => warn(m) })
+    void integrations.apply(engine.getShow().settings)
+
+    registerIpc({ integrations, baseUrl, engine, outputs, token, port: () => server.port, version: app.getVersion(), log: say })
     outputs.createControl(engine.resolveList(null).id)
 
     app.on('activate', () => {
@@ -106,6 +115,7 @@ if (!app.requestSingleInstanceLock()) {
     app.on('before-quit', () => {
       clearInterval(ticker)
       saver.flush()
+      void integrations.close()
       void server.close()
     })
   })

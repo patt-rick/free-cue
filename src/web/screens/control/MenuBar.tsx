@@ -61,6 +61,8 @@ export interface MenuBarProps {
   onPrefs(): void
   onShare(): void
   onScheduleStart(): void
+  onImport(): void
+  onReport(): void
   toast(text: string, kind?: ToastKind): void
 }
 
@@ -70,13 +72,6 @@ export function MenuBar(p: MenuBarProps) {
   const b = bridge()
   const setter = (name: string) => (o: boolean) => setOpen(o ? name : null)
 
-  const importList = async () => {
-    if (!b) return
-    if (!list) return
-    const res = await b.files.importList(list.id)
-    if (res.error) p.toast(res.error, 'error')
-    else if (res.ok) p.toast(`Imported ${res.rows} rows into ${list.name}.`)
-  }
 
   return (
     <header className="fc-menubar">
@@ -85,10 +80,10 @@ export function MenuBar(p: MenuBarProps) {
       </div>
       <Menu label="File" open={open === 'file'} onOpen={setter('file')}>
         <Item onClick={() => void send({ type: 'addList', name: `List ${lists.length + 1}` })}>New list</Item>
+        <hr />
+        <Item onClick={p.onImport}>Import timers…</Item>
         {b && (
           <>
-            <hr />
-            <Item onClick={() => void importList()}>Import list…</Item>
             <Item onClick={() => list && void b.files.exportList(list.id)}>Export list…</Item>
             <Item onClick={() => list && void b.files.exportCsv(list.id)}>Export CSV…</Item>
           </>
@@ -116,6 +111,7 @@ export function MenuBar(p: MenuBarProps) {
           <span className="fc-check">{list?.autoSchedule ? '✓' : ''}</span>Auto schedule
         </Item>
         <Item onClick={p.onScheduleStart}>Schedule start…</Item>
+        <Item onClick={p.onReport}>Show report…</Item>
         <hr />
         <Item onClick={p.onPrefs}>Preferences…</Item>
       </Menu>

@@ -1,6 +1,62 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useShowContext } from '../../api/socket'
 import { Icon } from '../../components/Icon'
+
+function PresetsMenu({ text, onPick }: { text: string; onPick(t: string): void }) {
+  const { list, send } = useShowContext()
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const off = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
+    window.addEventListener('mousedown', off)
+    return () => window.removeEventListener('mousedown', off)
+  }, [open])
+  if (!list) return null
+  const show = (t: string) => {
+    onPick(t)
+    void send({ type: 'showMessageText', text: t })
+    setOpen(false)
+  }
+  const canSave = text.trim() !== '' && !list.messagePresets.includes(text.trim())
+  return (
+    <div className="fc-menu" ref={ref}>
+      <button className={`fc-btn${open ? ' live-soft' : ''}`} onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}>
+        Presets ▾
+      </button>
+      {open && (
+        <div className="fc-menu-pop fc-presets" role="menu">
+          <div className="fc-menu-label">Presets</div>
+          {list.messagePresets.length === 0 && <div className="fc-menu-empty">No presets yet</div>}
+          {list.messagePresets.map((p, i) => (
+            <div key={p} className="fc-preset-row">
+              <button role="menuitem" className="fc-menu-item" onClick={() => show(p)} title="Show this message">
+                <span>{p}</span>
+              </button>
+              <button className="fc-icon-btn" title="Remove preset" onClick={() => void send({ type: 'removeMessagePreset', index: i })}>
+                ×
+              </button>
+            </div>
+          ))}
+          <button className="fc-menu-item" disabled={!canSave} onClick={() => void send({ type: 'addMessagePreset', text: text.trim() })}>
+            <span>+ Save current message as preset</span>
+          </button>
+          {list.messageHistory.length > 0 && (
+            <>
+              <hr />
+              <div className="fc-menu-label">Recent</div>
+              {list.messageHistory.map((h) => (
+                <button key={h} role="menuitem" className="fc-menu-item" onClick={() => show(h)}>
+                  <span>{h}</span>
+                </button>
+              ))}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
 
 export function MessageBar({ onClose }: { onClose(): void }) {
   const { list, send } = useShowContext()
@@ -53,6 +109,7 @@ export function MessageBar({ onClose }: { onClose(): void }) {
       >
         Clear
       </button>
+      <PresetsMenu text={text} onPick={(t) => setText(t)} />
       <div className="fc-seg" role="group" aria-label="Message placement">
         <button className={msg.mode === 'bar' ? 'on' : ''} onClick={() => void send({ type: 'setMessageMode', mode: 'bar' })}>
           Top bar

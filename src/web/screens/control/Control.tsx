@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Command } from '../../../shared/protocol'
 import type { RowType } from '../../../shared/types'
 import { useShow, ShowContext } from '../../api/socket'
@@ -12,6 +12,9 @@ import { PinPrompt } from './PinPrompt'
 import { Preferences } from './Preferences'
 import { RowDialog, type RowDialogState } from './RowDialog'
 import { ScheduleStartDialog } from './ScheduleStartDialog'
+import { ImportDialog } from './ImportDialog'
+import { ReportDialog } from './ReportDialog'
+import { useSoundCues } from '../../lib/sound'
 import { SharePanel } from './SharePanel'
 import { Toasts, useToasts } from './Toasts'
 import { useShortcuts } from './useShortcuts'
@@ -28,6 +31,37 @@ export function Control({ initialListId }: { initialListId: string | null }) {
   const [prefsOpen, setPrefsOpen] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
   const [scheduleOpen, setScheduleOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState<{ text?: string } | null>(null)
+  const [reportOpen, setReportOpen] = useState(false)
+  const isDesktop = !!bridge()?.isControl
+
+  // Sound cues: the desktop control window is the one place sounds play on the FreeCue computer.
+  useSoundCues(isDesktop && status === 'ok', show.onEvent, list?.style.sounds)
+
+  // The desktop follows the active list when integrations (TCP, API) change it.
+  const lastActive = useRef<string | null>(null)
+  const activeListId = show.settings?.activeListId ?? null
+  useEffect(() => {
+    if (!isDesktop || !activeListId) return
+    if (lastActive.current !== null && activeListId !== lastActive.current && list && activeListId !== list.id) show.switchList(activeListId)
+    lastActive.current = activeListId
+  }, [isDesktop, activeListId, list, show])
+
+  // Pasting spreadsheet cells anywhere outside a text field opens the import dialog.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const el = e.target as HTMLElement | null
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return
+      if (document.querySelector('.fc-overlay')) return
+      const text = e.clipboardData?.getData('text/plain') ?? ''
+      if (/[\t\n]/.test(text.trim())) {
+        e.preventDefault()
+        setImportOpen({ text })
+      }
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [])
 
   useEffect(() => {
     localStorage.setItem('freecue.theme', theme)
@@ -59,7 +93,15 @@ export function Control({ initialListId }: { initialListId: string | null }) {
     [show, toasts],
   )
 
-  const api = useMemo(() => ({ ...show, send }), [show, send])
+  const switchList = useCallback(
+    (id: string) => {
+      show.switchList(id)
+      // the desktop's tab is the list integrations act on
+      if (isDesktop) void show.send({ type: 'setSettings', patch: { activeListId: id } })
+    },
+    [show, isDesktop],
+  )
+  const api = useMemo(() => ({ ...show, send, switchList }), [show, send, switchList])
 
   const addRow = useCallback(
     async (type: RowType) => {
@@ -71,7 +113,7 @@ export function Control({ initialListId }: { initialListId: string | null }) {
   )
 
   useShortcuts({
-    enabled: status === 'ok' && !dialog && !prefsOpen && !scheduleOpen,
+    enabled: status === 'ok' && !dialog && !prefsOpen && !scheduleOpen && !importOpen && !reportOpen,
     list,
     selected,
     setSelected,
@@ -95,6 +137,8 @@ export function Control({ initialListId }: { initialListId: string | null }) {
           onPrefs={() => setPrefsOpen(true)}
           onShare={() => setShareOpen(true)}
           onScheduleStart={() => setScheduleOpen(true)}
+          onImport={() => setImportOpen({})}
+          onReport={() => setReportOpen(true)}
           toast={toasts.push}
         />
         {offline && <div className="fc-banner">{status === 'connecting' ? 'Connecting…' : 'Reconnecting… Controls are paused until the connection is back.'}</div>}
@@ -117,6 +161,8 @@ export function Control({ initialListId }: { initialListId: string | null }) {
         {prefsOpen && <Preferences onClose={() => setPrefsOpen(false)} toast={toasts.push} />}
         {shareOpen && <SharePanel onClose={() => setShareOpen(false)} />}
         {scheduleOpen && <ScheduleStartDialog onClose={() => setScheduleOpen(false)} />}
+        {importOpen && <ImportDialog initialText={importOpen.text} onClose={() => setImportOpen(null)} toast={toasts.push} />}
+        {reportOpen && <ReportDialog onClose={() => setReportOpen(false)} />}
         <Toasts items={toasts.items} onDismiss={toasts.dismiss} />
       </div>
     </ShowContext.Provider>
@@ -137,6 +183,12 @@ export function humanError(code: string): string {
     timeout: 'FreeCue did not answer in time.',
     forbidden: 'This device is not allowed to do that.',
     'invalid command': 'That change is not valid.',
+    'not adjustable': 'This kind of timer can’t be changed that way.',
+    'start of list': 'There is no earlier timer.',
+    'too many rows': 'A list can hold up to 2000 rows.',
+    'preset exists': 'That preset already exists.',
+    'too many presets': 'A list can hold up to 50 presets.',
+    'no change': 'Already at that speed.',
   }
   return map[code] ?? code
 }

@@ -20,6 +20,9 @@ interface Form {
   alert2: string
   endAction: EndAction
   duplicates: string
+  speed: string
+  forceStart: boolean
+  startTime: string
 }
 
 function toForm(r: Partial<Row> | undefined): Form {
@@ -35,6 +38,9 @@ function toForm(r: Partial<Row> | undefined): Form {
     alert2: formatShort(r?.alert2Ms ?? 30_000),
     endAction: r?.endAction ?? 'hold',
     duplicates: '1',
+    speed: String(r?.speed ?? 100),
+    forceStart: r?.forceStart ?? false,
+    startTime: r?.startTime ? (r.startTime.endsWith(':00') ? r.startTime.slice(0, 5) : r.startTime) : '',
   }
 }
 
@@ -59,6 +65,12 @@ export function validate(f: Form): { fields?: Partial<RowFields>; errors: Partia
   if (alerts && f.alert2On && a2 == null) errors.alert2 = 'Enter mm:ss'
   const dup = Number(f.duplicates)
   if (!Number.isInteger(dup) || dup < 1 || dup > 50) errors.duplicates = '1 to 50'
+  const speedable = f.type === 'countdown' || f.type === 'countup' || f.type === 'stopwatch'
+  const speed = Number(f.speed)
+  if (speedable && (!Number.isInteger(speed) || speed < 10 || speed > 150)) errors.speed = '10 to 150'
+  const runnable = f.type !== 'text' && f.type !== 'spacer'
+  const startTime = runnable && f.forceStart ? parseTimeOfDay(f.startTime) : null
+  if (runnable && f.forceStart && !startTime) errors.startTime = 'Enter a time of day like 09:00'
   if (Object.keys(errors).length) return { errors }
   return {
     errors,
@@ -71,6 +83,9 @@ export function validate(f: Form): { fields?: Partial<RowFields>; errors: Partia
       alert1Ms: a1,
       alert2Ms: a2,
       endAction: f.endAction,
+      speed: speedable ? speed : 100,
+      forceStart: runnable && f.forceStart,
+      startTime: runnable && f.forceStart ? startTime : null,
     },
   }
 }
@@ -180,6 +195,24 @@ export function RowDialog({ state, onClose, onCreated }: { state: RowDialogState
               ))}
             </select>
           </label>
+        )}
+        {(timed || form.type === 'stopwatch') && (
+          <label className="fc-field">
+            <span>Speed %</span>
+            <input value={form.speed} inputMode="numeric" onChange={(e) => set('speed', e.target.value.replace(/\D/g, ''))} className={errors.speed ? 'invalid' : ''} />
+            {errors.speed && <em>{errors.speed}</em>}
+          </label>
+        )}
+        {form.type !== 'text' && form.type !== 'spacer' && (
+          <div className="fc-field">
+            <span>Start at</span>
+            <div className="fc-inline">
+              <input type="checkbox" checked={form.forceStart} onChange={(e) => set('forceStart', e.target.checked)} aria-label="Start automatically" />
+              <input value={form.startTime} placeholder="09:00" disabled={!form.forceStart} onChange={(e) => set('startTime', e.target.value)} className={errors.startTime ? 'invalid' : ''} aria-label="Start time" />
+              <small>starts by itself</small>
+            </div>
+            {errors.startTime && <em>{errors.startTime}</em>}
+          </div>
         )}
         {state.mode === 'new' && (
           <label className="fc-field">

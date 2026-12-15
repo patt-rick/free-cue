@@ -95,7 +95,7 @@ export class OutputManager {
       title: 'FreeCue',
       backgroundColor: '#f4f5f9',
       show: false,
-      webPreferences: { preload: this.preload(), sandbox: true, contextIsolation: true, nodeIntegration: false },
+      webPreferences: { preload: this.preload(), sandbox: true, contextIsolation: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required' },
     })
     this.trackTrusted(win)
     win.once('ready-to-show', () => win.show())
@@ -298,7 +298,9 @@ export class OutputManager {
   }
 
   emitStatus(): void {
-    if (this.control && !this.control.isDestroyed()) this.control.webContents.send('outputs:status', this.status())
+    const st = this.status()
+    this.engine.setOutputs({ fullscreen: st.fullscreen, presenter: st.presenter, preview: st.preview, ndi: st.ndi.lists })
+    if (this.control && !this.control.isDestroyed()) this.control.webContents.send('outputs:status', st)
   }
 
   windowCount(): number {

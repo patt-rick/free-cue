@@ -61,7 +61,10 @@ export function TimerTile() {
   return (
     <div className="fc-tile-wrap">
       <div className={`fc-tile state-${state}`} style={{ background: bg }} data-testid="timer-tile">
-        <div className="fc-tile-name">{row?.name || (row ? ' ' : 'No timer')}</div>
+        <div className="fc-tile-name">
+          <span>{row?.name || (row ? ' ' : 'No timer')}</span>
+          {running && (list?.run?.speed ?? 100) !== 100 && <span className="fc-tile-speed">{list!.run!.speed}%</span>}
+        </div>
         <div className="fc-tile-digits">
           {style
             ? running
@@ -100,6 +103,8 @@ export function CommandBar({
   const hasRunnable = !!list?.rows.some((r) => r.type !== 'text' && r.type !== 'spacer')
   const canStart = !disabled && (paused || !!list?.nextRowId || (!run && hasRunnable))
   const selRow = list?.rows.find((r) => r.id === selected[selected.length - 1])
+  const runRow = list?.rows.find((r) => r.id === run?.rowId)
+  const speedOk = !!run && !run.ended && !!runRow && (runRow.type === 'countdown' || runRow.type === 'countup' || runRow.type === 'stopwatch')
   const canSetNext = !disabled && !!selRow && selRow.type !== 'text' && selRow.type !== 'spacer' && selRow.id !== list?.nextRowId
 
   return (
@@ -123,6 +128,13 @@ export function CommandBar({
       <Group title="Change duration">
         <Big icon="plus" label="1 min" tone="blue" disabled={disabled || !run} onClick={() => void send({ type: 'adjust', ms: 60_000 })} title="Add one minute" />
         <Big icon="minus" label="1 min" tone="blue" disabled={disabled || !run} onClick={() => void send({ type: 'adjust', ms: -60_000 })} title="Remove one minute" />
+      </Group>
+      <Group title="Speed">
+        <Big icon="minus" label="5%" tone="grey" disabled={disabled || !speedOk} onClick={() => void send({ type: 'adjustSpeed', delta: -5 })} title="Run slower" />
+        <div className="fc-speed-readout" title="Speed of the running timer">
+          {run ? `${run.speed ?? 100}%` : '100%'}
+        </div>
+        <Big icon="plus" label="5%" tone="grey" disabled={disabled || !speedOk} onClick={() => void send({ type: 'adjustSpeed', delta: 5 })} title="Run faster" />
       </Group>
       <Group title="Display">
         <Big icon="hide" label="Hide" tone="dark" active={!!list?.hidden} disabled={disabled} onClick={() => void send({ type: 'toggleHidden' })} title="Black out the outputs (Ctrl+B)" />

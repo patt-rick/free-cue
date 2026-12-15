@@ -4,9 +4,12 @@ import type { DisplayStyle, TimerState } from '../../../shared/types'
 import { useShowContext } from '../../api/socket'
 import { bridge } from '../../lib/bridge'
 import { Modal } from './Modal'
+import { IntegrationsTab } from './IntegrationsTab'
+import { SOUND_IDS, type SoundId } from '../../../shared/types'
+import { SOUND_LABEL, playSound, unlockAudio } from '../../lib/sound'
 import type { ToastKind } from './Toasts'
 
-type Tab = 'general' | 'colours' | 'layout' | 'images' | 'network' | 'output'
+type Tab = 'general' | 'colours' | 'layout' | 'images' | 'network' | 'output' | 'sounds' | 'integrations'
 
 const STATES: { key: TimerState; label: string }[] = [
   { key: 'normal', label: 'Running' },
@@ -73,7 +76,7 @@ export function Preferences({ onClose, toast }: { onClose(): void; toast(t: stri
   const preview = ['colours', 'layout', 'images', 'output'].includes(tab)
 
   return (
-    <Modal title="Preferences" subtitle={`Display style for ${list.name}`} onClose={onClose} width={preview ? 1040 : 640}>
+    <Modal title="Preferences" subtitle={`Display style for ${list.name}`} onClose={onClose} width={preview ? 1040 : tab === 'integrations' ? 880 : 640}>
       <div className="fc-prefs">
         <nav className="fc-prefs-tabs">
           {(
@@ -83,7 +86,9 @@ export function Preferences({ onClose, toast }: { onClose(): void; toast(t: stri
               ['images', 'Images'],
               ['general', 'Clock & numbers'],
               ['output', 'Outputs'],
+              ['sounds', 'Sounds'],
               ['network', 'Network'],
+              ...(desktop ? [['integrations', 'Integrations']] : []),
             ] as [Tab, string][]
           ).map(([k, label]) => (
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
@@ -194,6 +199,40 @@ export function Preferences({ onClose, toast }: { onClose(): void; toast(t: stri
               </Row>
             </>
           )}
+          {tab === 'sounds' && (
+            <>
+              <p className="fc-muted fc-small">Sounds play on this computer and on browser displays (add ?sound=off to a display link to mute it).</p>
+              {(
+                [
+                  ['start', 'Timer starts'],
+                  ['alert1', 'Alert 1'],
+                  ['alert2', 'Alert 2'],
+                  ['end', 'Reaches zero'],
+                ] as ['start' | 'alert1' | 'alert2' | 'end', string][]
+              ).map(([k, label]) => (
+                <Row key={k} label={label}>
+                  <select value={s.sounds[k] ?? ''} aria-label={`${label} sound`} onChange={(e) => patch({ sounds: { [k]: (e.target.value || null) as SoundId | null } })}>
+                    <option value="">No sound</option>
+                    {SOUND_IDS.map((id) => (
+                      <option key={id} value={id}>
+                        {SOUND_LABEL[id]}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    className="fc-btn"
+                    disabled={!s.sounds[k]}
+                    title="Play"
+                    onClick={() => void unlockAudio().then(() => s.sounds[k] && playSound(s.sounds[k]!, s.sounds.volume))}
+                  >
+                    ▶
+                  </button>
+                </Row>
+              ))}
+              <Slider label="Volume" value={s.sounds.volume} min={0} max={100} onChange={(v) => patch({ sounds: { volume: v } })} />
+            </>
+          )}
+          {tab === 'integrations' && <IntegrationsTab toast={toast} />}
           {tab === 'output' && (
             <Row label="Transparent NDI background" hint="Sends alpha so the timer can be keyed over video">
               <Toggle checked={s.ndiAlpha} onChange={(v) => patch({ ndiAlpha: v })} label="NDI alpha" />

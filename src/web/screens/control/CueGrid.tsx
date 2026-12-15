@@ -9,7 +9,7 @@ import { Icon } from '../../components/Icon'
 import { ContextMenu, type ContextMenuState } from './ContextMenu'
 import { TYPE_LABEL } from './MenuBar'
 
-export type Col = 'cue' | 'name' | 'start' | 'duration' | 'end' | 'counter' | 'type' | 'alert1' | 'alert2' | 'endAction'
+export type Col = 'cue' | 'name' | 'start' | 'duration' | 'end' | 'counter' | 'type' | 'alert1' | 'alert2' | 'endAction' | 'speed'
 
 export const COLUMNS: { key: Col; label: string; width: string }[] = [
   { key: 'cue', label: 'Cue', width: '70px' },
@@ -22,6 +22,7 @@ export const COLUMNS: { key: Col; label: string; width: string }[] = [
   { key: 'alert1', label: 'Alert 1', width: 'minmax(72px, 0.8fr)' },
   { key: 'alert2', label: 'Alert 2', width: 'minmax(72px, 0.8fr)' },
   { key: 'endAction', label: 'End action', width: 'minmax(104px, 1fr)' },
+  { key: 'speed', label: 'Speed', width: 'minmax(64px, 0.6fr)' },
 ]
 
 export const END_ACTION_LABEL: Record<EndAction, string> = {
@@ -35,6 +36,7 @@ export const END_ACTION_LABEL: Record<EndAction, string> = {
 /** Whether a column applies to a row type (N/A cells are hatched and not editable). */
 export function applies(type: RowType, col: Col): boolean {
   if (col === 'cue' || col === 'name' || col === 'type') return true
+  if (col === 'speed') return type === 'countdown' || type === 'countup' || type === 'stopwatch'
   if (type === 'spacer') return false
   if (type === 'text') return col === 'start'
   if (type === 'stopwatch' || type === 'clock') return col === 'start' || col === 'counter' || (type === 'stopwatch' && col === 'end')
@@ -43,7 +45,17 @@ export function applies(type: RowType, col: Col): boolean {
 }
 
 const editable = (type: RowType, col: Col) =>
-  applies(type, col) && (col === 'cue' || col === 'name' || col === 'type' || col === 'duration' || col === 'alert1' || col === 'alert2' || col === 'endAction' || (col === 'end' && type === 'endtime'))
+  applies(type, col) &&
+  (col === 'cue' ||
+    col === 'name' ||
+    col === 'type' ||
+    col === 'duration' ||
+    col === 'alert1' ||
+    col === 'alert2' ||
+    col === 'endAction' ||
+    col === 'speed' ||
+    (col === 'start' && type !== 'text') ||
+    (col === 'end' && type === 'endtime'))
 
 interface Editing {
   rowId: string
@@ -115,8 +127,11 @@ export function CueGrid({
         return r.alert2Ms != null ? formatShort(r.alert2Ms) : ''
       case 'endAction':
         return END_ACTION_LABEL[r.endAction]
+      case 'speed':
+        return `${r.speed ?? 100}%`
       case 'start':
         if (isRun && run) return tod(run.startedAt)
+        if (r.forceStart && r.startTime) return `⏰ ${r.startTime}`
         return plan[r.id] ? tod(plan[r.id]!.start) : ''
       case 'end':
         if (r.type === 'endtime') return r.endTime ?? ''
@@ -155,6 +170,26 @@ export function CueGrid({
         const t = parseTimeOfDay(text)
         if (!t) return false
         patch.endTime = t
+        break
+      }
+      case 'start': {
+        // a time here makes the row start itself; empty turns that off
+        const clean = text.replace(/^⏰\s*/, '')
+        if (clean === '') {
+          patch.forceStart = false
+          patch.startTime = null
+          break
+        }
+        const t = parseTimeOfDay(clean)
+        if (!t) return false
+        patch.forceStart = true
+        patch.startTime = t
+        break
+      }
+      case 'speed': {
+        const n = Number(text.replace('%', ''))
+        if (!Number.isInteger(n) || n < 10 || n > 150) return false
+        patch.speed = n
         break
       }
       default:
@@ -248,7 +283,9 @@ export function CueGrid({
                       <CellEditor
                         row={r}
                         col={c.key}
-                        initial={c.key === 'end' ? r.endTime?.slice(0, 5) ?? '' : text}
+                        initial={
+                          c.key === 'end' ? r.endTime?.slice(0, 5) ?? '' : c.key === 'start' ? (r.forceStart ? r.startTime ?? '' : '') : c.key === 'speed' ? String(r.speed ?? 100) : text
+                        }
                         onCommit={(v) => commit(r, c.key, v)}
                         onSelect={(patch) => void send({ type: 'updateRow', id: r.id, patch })}
                         onDone={() => setEditing(null)}
