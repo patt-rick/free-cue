@@ -83,6 +83,7 @@ export class NdiOutput {
   private pump: NodeJS.Timeout | null = null
   private keepAlive: NodeJS.Timeout | null = null
   private busy = false
+  private stopped = false
   alpha = false
 
   constructor(
@@ -98,7 +99,12 @@ export class NdiOutput {
 
   async start(importer: Importer = defaultImporter): Promise<void> {
     const lib = await importer()
-    this.sender = await lib.send({ name: this.name, clockVideo: true })
+    const sender = await lib.send({ name: this.name, clockVideo: true })
+    if (this.stopped) {
+      await sender.destroy().catch(() => {})
+      return
+    }
+    this.sender = sender
     // Windows clamps windows to the screen's work area, so render at 960×540 CSS px with a device scale of 2:
     // exactly 1920×1080 pixels on any display, whatever its scaling.
     const win = new BrowserWindow({
@@ -127,6 +133,7 @@ export class NdiOutput {
     })
     win.webContents.on('render-process-gone', () => win.webContents.reload())
     await win.loadURL(this.url)
+    if (this.stopped) return void (await this.stop())
     this.pump = setInterval(() => void this.sendLatest(lib), 1000 / NDI_FPS)
     // Offscreen windows only paint on change; force a repaint each second so receivers always get frames.
     this.keepAlive = setInterval(() => win.webContents.invalidate(), 1000)
@@ -146,6 +153,7 @@ export class NdiOutput {
   }
 
   async stop(): Promise<void> {
+    this.stopped = true
     if (this.pump) clearInterval(this.pump)
     if (this.keepAlive) clearInterval(this.keepAlive)
     this.pump = this.keepAlive = null

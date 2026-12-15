@@ -35,6 +35,25 @@ export function recomputeCue(list: ListState): ListState {
   return { ...list, run, nextRowId: next }
 }
 
+/**
+ * After the rows change underneath a running timer (edit, undo, redo), keep the run consistent:
+ * a changed type stops it (the row stays cued); a changed end time re-targets an End Time run.
+ */
+function reconcileRun(prevRows: Row[], list: ListState, ctx: Ctx): ListState {
+  const run = list.run
+  if (!run) return list
+  const before = prevRows.find((r) => r.id === run.rowId)
+  const now = list.rows.find((r) => r.id === run.rowId)
+  if (!before || !now) return list
+  if (now.type !== before.type) {
+    return recomputeCue({ ...list, run: null, nextRowId: isRunnable(now) ? now.id : list.nextRowId })
+  }
+  if (now.type === 'endtime' && now.endTime !== before.endTime) {
+    return { ...list, run: { ...run, scheduledEndAt: resolveEndTime(now.endTime ?? '00:00:00', run.startedAt, ctx.offsetMin) } }
+  }
+  return list
+}
+
 function startRun(row: Row, at: number, ctx: Ctx): Run {
   const run: Run = { rowId: row.id, startedAt: at, pausedAt: null, accumulatedPauseMs: 0, adjustMs: 0 }
   if (row.type === 'endtime') run.scheduledEndAt = resolveEndTime(row.endTime ?? '00:00:00', at, ctx.offsetMin)
@@ -112,8 +131,8 @@ export function applyCommand(list: ListState, cmd: ListCommand, ctx: Ctx): Apply
       const run = list.run
       if (!run || !isPaused(run)) return fail('not paused')
       const gap = now - (run.pausedAt as number)
+      // An End Time row targets a time of day, so its target does not move when paused.
       const r: Run = { ...run, pausedAt: null, accumulatedPauseMs: run.accumulatedPauseMs + gap }
-      if (r.scheduledEndAt != null) r.scheduledEndAt += gap
       return bump({ ...list, run: r })
     }
     case 'restart': {
@@ -131,6 +150,7 @@ export function applyCommand(list: ListState, cmd: ListCommand, ctx: Ctx): Apply
       const run = list.run
       if (!run) return fail('not running')
       const row = findRow(list, run.rowId)!
+      if (row.type === 'stopwatch' || row.type === 'clock') return fail('not adjustable')
       let r: Run = { ...run, adjustMs: run.adjustMs - cmd.ms }
       if (r.ended) {
         // a held timer given more time continues from where it stopped
@@ -161,15 +181,7 @@ export function applyCommand(list: ListState, cmd: ListCommand, ctx: Ctx): Apply
       const prev = list.rows[idx]
       const next = sanitizeRow({ ...prev, ...cmd.patch, id: prev.id })
       const rows = list.rows.map((r, i) => (i === idx ? next : r))
-      let l = withEdit(list, rows)
-      if (l.run && l.run.rowId === prev.id) {
-        if (next.type !== prev.type) {
-          l = recomputeCue({ ...l, run: null, nextRowId: isRunnable(next) ? next.id : l.nextRowId })
-        } else if (next.type === 'endtime' && next.endTime !== prev.endTime) {
-          l = { ...l, run: { ...l.run, scheduledEndAt: resolveEndTime(next.endTime!, l.run.startedAt, ctx.offsetMin) } }
-        }
-      }
-      return bump(l)
+      return bump(reconcileRun(list.rows, withEdit(list, rows), ctx))
     }
     case 'deleteRows': {
       const ids = new Set(cmd.ids)
@@ -183,10 +195,7 @@ export function applyCommand(list: ListState, cmd: ListCommand, ctx: Ctx): Apply
       const rows = [...list.rows]
       const [row] = rows.splice(from, 1)
       rows.splice(Math.min(cmd.toIndex, rows.length), 0, row)
-      const l = withEdit(list, rows)
-      // the cued row should follow the running row's new position
-      const cued = l.run ? nextRunnable(rows, l.run.rowId)?.id ?? null : l.nextRowId
-      return bump({ ...l, nextRowId: l.run ? cued : l.nextRowId })
+      return bump(withEdit(list, rows))
     }
     case 'duplicateRow': {
       const idx = list.rows.findIndex((r) => r.id === cmd.id)
@@ -231,12 +240,12 @@ export function applyCommand(list: ListState, cmd: ListCommand, ctx: Ctx): Apply
     case 'undo': {
       const prev = list.undo[list.undo.length - 1]
       if (!prev) return fail('nothing to undo')
-      return bump(recomputeCue({ ...list, rows: prev, undo: list.undo.slice(0, -1), redo: [...list.redo, list.rows] }))
+      return bump(reconcileRun(list.rows, recomputeCue({ ...list, rows: prev, undo: list.undo.slice(0, -1), redo: [...list.redo, list.rows] }), ctx))
     }
     case 'redo': {
       const nxt = list.redo[list.redo.length - 1]
       if (!nxt) return fail('nothing to redo')
-      return bump(recomputeCue({ ...list, rows: nxt, redo: list.redo.slice(0, -1), undo: [...list.undo, list.rows] }))
+      return bump(reconcileRun(list.rows, recomputeCue({ ...list, rows: nxt, redo: list.redo.slice(0, -1), undo: [...list.undo, list.rows] }), ctx))
     }
   }
 }

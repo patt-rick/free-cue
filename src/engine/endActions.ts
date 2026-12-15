@@ -30,7 +30,9 @@ export function tickList(list: ListState, ctx: Ctx): ListState {
       }
       return bump({ ...list, run: { ...run, pausedAt: endAt, ended: true } })
     case 'startNext': {
-      const next = nextRunnable(list.rows, row.id)
+      // honour a manual Set Next; otherwise the row after this one
+      const cued = list.rows.find((r) => r.id === list.nextRowId && r.id !== row.id && isRunnable(r))
+      const next = cued ?? nextRunnable(list.rows, row.id)
       if (!next) return bump({ ...list, run: { ...run, pausedAt: endAt, ended: true } })
       return bump(startRow(list, next, endAt, ctx))
     }

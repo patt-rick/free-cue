@@ -937,6 +937,13 @@ select.invalid {
 }
 
 /* ---------- toasts & pin ---------- */
+.fc-toast {
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+  font: inherit;
+}
 .fc-toasts {
   position: fixed;
   right: 16px;

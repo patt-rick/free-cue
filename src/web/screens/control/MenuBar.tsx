@@ -72,12 +72,10 @@ export function MenuBar(p: MenuBarProps) {
 
   const importList = async () => {
     if (!b) return
-    const res = await b.files.importList()
+    if (!list) return
+    const res = await b.files.importList(list.id)
     if (res.error) p.toast(res.error, 'error')
-    if (res.ok && res.file && list) {
-      const r = await send({ type: 'importList', file: res.file })
-      if (r.ok) p.toast(`Imported ${res.file.list.rows.length} rows into ${list.name}.`)
-    }
+    else if (res.ok) p.toast(`Imported ${res.rows} rows into ${list.name}.`)
   }
 
   return (

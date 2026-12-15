@@ -117,7 +117,10 @@ export interface Saver {
   flush(): void
 }
 
-export function createSaver(dir: string, opts: { delayMs?: number; onError?: (err: Error) => void } = {}): Saver {
+export function createSaver(
+  dir: string,
+  opts: { delayMs?: number; onError?: (err: Error) => void; onSaved?: () => void } = {},
+): Saver {
   const delay = opts.delayMs ?? 500
   let pending: ShowState | null = null
   let timer: NodeJS.Timeout | null = null
@@ -132,6 +135,7 @@ export function createSaver(dir: string, opts: { delayMs?: number; onError?: (er
     pending = null
     try {
       writeAtomic(file, data)
+      opts.onSaved?.()
     } catch (err) {
       opts.onError?.(err as Error)
     }

@@ -1,4 +1,3 @@
-/// <reference lib="dom" />
 import { contextBridge, ipcRenderer } from 'electron'
 
 const token = ipcRenderer.sendSync('freecue:token') as string | null
@@ -22,14 +21,9 @@ const api = {
   files: {
     exportList: (listId: string) => ipcRenderer.invoke('file:exportList', listId),
     exportCsv: (listId: string) => ipcRenderer.invoke('file:exportCsv', listId),
-    importList: () => ipcRenderer.invoke('file:importList'),
+    importList: (listId: string) => ipcRenderer.invoke('file:importList', listId),
   },
   info: () => ipcRenderer.invoke('app:info'),
 }
 
 contextBridge.exposeInMainWorld('freecue', api)
-
-// Main-process warnings (e.g. the show could not be saved) surface as a DOM event for the page.
-ipcRenderer.on('app:warning', (_e, msg: string) => {
-  window.dispatchEvent(new CustomEvent('freecue:warning', { detail: String(msg) }))
-})

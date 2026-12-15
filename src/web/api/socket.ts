@@ -76,7 +76,12 @@ export function useShow(opts: { listId: string | null; role: Role }): ShowApi {
       clearInterval(resync)
       resync = window.setInterval(() => void syncClock(ping), 30_000)
     })
-    s.on('disconnect', () => {
+    s.on('disconnect', (reason) => {
+      // A server-side disconnect (e.g. after the PIN changed) is not retried by Socket.IO itself.
+      if (reason === 'io server disconnect') {
+        window.setTimeout(() => s.connect(), 300)
+        return
+      }
       offlineTimer.current = window.setTimeout(() => setStatus('offline'), 3000)
     })
     s.on('list:state', (l: PublicList) => {
@@ -89,6 +94,7 @@ export function useShow(opts: { listId: string | null; role: Role }): ShowApi {
       setList(m.list)
     })
     s.on('auth:reset', () => sessionStorage.removeItem(PIN_KEY))
+    s.on('app:warning', (msg: string) => window.dispatchEvent(new CustomEvent('freecue:warning', { detail: String(msg) })))
     return () => {
       clearInterval(resync)
       if (offlineTimer.current) clearTimeout(offlineTimer.current)

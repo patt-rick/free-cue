@@ -107,7 +107,7 @@ export function computeTimer(row: Row | null, run: Run | null, now: number): Tim
       break
     case 'countup':
       remaining = row.durationMs - elapsed
-      display = elapsed
+      display = Math.max(0, elapsed)
       progress = row.durationMs > 0 ? clamp01(elapsed / row.durationMs) : 1
       endsAt = run.startedAt + run.accumulatedPauseMs - run.adjustMs + row.durationMs
       break
@@ -121,7 +121,7 @@ export function computeTimer(row: Row | null, run: Run | null, now: number): Tim
       break
     }
     case 'stopwatch':
-      display = elapsed
+      display = Math.max(0, elapsed)
       break
     case 'clock':
       display = now

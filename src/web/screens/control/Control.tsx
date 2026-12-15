@@ -117,7 +117,7 @@ export function Control({ initialListId }: { initialListId: string | null }) {
         {prefsOpen && <Preferences onClose={() => setPrefsOpen(false)} toast={toasts.push} />}
         {shareOpen && <SharePanel onClose={() => setShareOpen(false)} />}
         {scheduleOpen && <ScheduleStartDialog onClose={() => setScheduleOpen(false)} />}
-        <Toasts items={toasts.items} />
+        <Toasts items={toasts.items} onDismiss={toasts.dismiss} />
       </div>
     </ShowContext.Provider>
   )

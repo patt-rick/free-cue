@@ -6,7 +6,8 @@ import { Server as IOServer, type Socket } from 'socket.io'
 import type { Engine } from '../engine/engine'
 import { CmdEnvelopeSchema, HelloSchema, type CmdResult, type HelloAck } from '../shared/protocol'
 import { ASSET_NAME, MAX_ASSET_BYTES, MIME, saveAsset } from './assets'
-import { PinGuard, isLoopback, originAllowed, safeEqual } from './auth'
+import os from 'node:os'
+import { PinGuard, hostAllowed, isLoopback, originAllowed, safeEqual } from './auth'
 import { lanAddresses } from './share'
 
 export interface ServerOptions {
@@ -50,9 +51,16 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     done(null, body),
   )
 
-  // Cross-site protection for every HTTP route (sockets are checked in allowRequest).
+  const knownHosts = () => {
+    const h = os.hostname().toLowerCase()
+    return [...lanAddresses(), h, `${h}.local`, `${h}.lan`]
+  }
+  const requestAllowed = (origin: string | undefined, host: string | undefined) =>
+    hostAllowed(host, knownHosts) && originAllowed(origin, host)
+
+  // Cross-site and DNS-rebinding protection for every HTTP route (sockets are checked in allowRequest).
   app.addHook('onRequest', async (req, reply) => {
-    if (!originAllowed(req.headers.origin, req.headers.host)) return reply.code(403).send({ error: 'origin' })
+    if (!requestAllowed(req.headers.origin, req.headers.host)) return reply.code(403).send({ error: 'origin' })
   })
 
   const isAuthorisedControl = (ip: string | undefined, hdrToken?: string, pin?: string): boolean => {
@@ -93,7 +101,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
 
   const io = new IOServer(app.server, {
     serveClient: false,
-    allowRequest: (req, cb) => cb(null, originAllowed(req.headers.origin, req.headers.host)),
+    allowRequest: (req, cb) => cb(null, requestAllowed(req.headers.origin, req.headers.host)),
   })
 
   const ackHello = (socket: Socket, listId: string): HelloAck => {

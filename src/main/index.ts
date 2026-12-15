@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { app, BrowserWindow, dialog, Menu } from 'electron'
+import { app, BrowserWindow, dialog, Menu, shell } from 'electron'
 import log from 'electron-log/main'
 import { Engine } from '../engine/engine'
 import { createSaver, loadShow } from '../engine/store'
@@ -31,13 +31,17 @@ if (!app.requestSingleInstanceLock()) {
     const show = loadShow(dataDir, say)
     const engine = new Engine({ initial: show })
     let persistWarned = false
+    let warn: (msg: string) => void = () => {}
     const saver = createSaver(dataDir, {
       onError: (err) => {
         log.error('save failed', err)
         if (!persistWarned) {
           persistWarned = true
-          outputs?.control?.webContents.send('app:warning', `Could not save the show: ${err.message}`)
+          warn(`FreeCue could not save the show: ${err.message}. Changes are kept in memory; free disk space or check permissions.`)
         }
+      },
+      onSaved: () => {
+        persistWarned = false
       },
     })
     engine.on('changed', (s) => saver.save(s))
@@ -62,7 +66,8 @@ if (!app.requestSingleInstanceLock()) {
       app.exit(1)
       return
     }
-    if (server.port !== show.settings.port) engine.setPort(server.port)
+    engine.setBoundPort(server.port)
+    warn = (msg) => server.io.emit('app:warning', msg)
     say(`server listening on ${server.port}`)
 
     const devUrl = process.env.ELECTRON_RENDERER_URL
@@ -79,7 +84,19 @@ if (!app.requestSingleInstanceLock()) {
         detail: 'Quitting stops every output. The running timer is saved and resumes when FreeCue starts again.',
       }) === 0
 
-    registerIpc({ engine, outputs, token, port: () => server.port, version: app.getVersion(), log: say })
+    // Our windows only ever show FreeCue's own pages: block navigation elsewhere (e.g. a dropped link or file),
+    // and open new-window requests (share links, "open display") in the default browser.
+    app.on('web-contents-created', (_e, wc) => {
+      wc.on('will-navigate', (ev, url) => {
+        if (!url.startsWith(baseUrl())) ev.preventDefault()
+      })
+      wc.setWindowOpenHandler(({ url }) => {
+        if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
+        return { action: 'deny' }
+      })
+    })
+
+    registerIpc({ baseUrl, engine, outputs, token, port: () => server.port, version: app.getVersion(), log: say })
     outputs.createControl(engine.resolveList(null).id)
 
     app.on('activate', () => {

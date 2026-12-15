@@ -13,19 +13,20 @@ export function useToasts() {
   const push = useCallback((text: string, kind: ToastKind = 'info') => {
     const id = ++seq.current
     setItems((xs) => [...xs.filter((x) => x.text !== text), { id, text, kind }].slice(-4))
-    const ttl = kind === 'warn' ? 12_000 : 4_000
-    window.setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== id)), ttl)
+    // warnings stay until dismissed; errors and info fade
+    if (kind !== 'warn') window.setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== id)), 4_000)
   }, [])
-  return useMemo(() => ({ items, push }), [items, push])
+  const dismiss = useCallback((id: number) => setItems((xs) => xs.filter((x) => x.id !== id)), [])
+  return useMemo(() => ({ items, push, dismiss }), [items, push, dismiss])
 }
 
-export function Toasts({ items }: { items: ToastItem[] }) {
+export function Toasts({ items, onDismiss }: { items: ToastItem[]; onDismiss(id: number): void }) {
   return (
     <div className="fc-toasts" role="status" aria-live="polite">
       {items.map((t) => (
-        <div key={t.id} className={`fc-toast ${t.kind}`}>
+        <button key={t.id} className={`fc-toast ${t.kind}`} onClick={() => onDismiss(t.id)} title="Dismiss">
           {t.text}
-        </div>
+        </button>
       ))}
     </div>
   )

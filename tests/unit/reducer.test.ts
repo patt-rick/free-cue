@@ -185,3 +185,46 @@ describe('end actions', () => {
     expect(tickList(l, ctx(5_000))).toBe(l)
   })
 })
+
+describe('review regressions', () => {
+  it('startNext honours a manual Set Next', () => {
+    let l = apply(list([r('a', { endAction: 'startNext' }), r('b'), r('c'), r('d')]), { type: 'start', rowId: 'a' }, 0).list
+    l = apply(l, { type: 'setNext', rowId: 'd' }, 1_000).list
+    l = tickList(l, ctx(10_050))
+    expect(l.run?.rowId).toBe('d')
+  })
+
+  it('undo that changes the running row type stops the run instead of firing its end action', () => {
+    let l = list([r('e', { type: 'endtime', endTime: '00:10:00', endAction: 'startNext' }), r('b')])
+    l = apply(l, { type: 'updateRow', id: 'e', patch: { type: 'countdown', durationMs: 60_000 } }).list
+    l = apply(l, { type: 'start', rowId: 'e' }, 0).list
+    l = apply(l, { type: 'undo' }, 1_000).list
+    expect(l.rows[0].type).toBe('endtime')
+    expect(l.run).toBeNull()
+    expect(l.nextRowId).toBe('e')
+  })
+
+  it('moving a row keeps a manual Set Next', () => {
+    let l = apply(list([r('a'), r('b'), r('c'), r('d')]), { type: 'start', rowId: 'a' }).list
+    l = apply(l, { type: 'setNext', rowId: 'd' }).list
+    l = apply(l, { type: 'moveRow', id: 'c', toIndex: 1 }).list
+    expect(l.nextRowId).toBe('d')
+  })
+
+  it('±1 min is refused on a stopwatch, and count up never shows negative elapsed', () => {
+    const sw = apply(list([r('s', { type: 'stopwatch' })]), { type: 'start' }).list
+    expect(apply(sw, { type: 'adjust', ms: 60_000 }).error).toBe('not adjustable')
+    let cu = apply(list([r('u', { type: 'countup' })]), { type: 'start' }, 0).list
+    cu = apply(cu, { type: 'adjust', ms: 60_000 }, 10_000).list
+    expect(view(cu, 10_000).displayMs).toBe(0)
+  })
+
+  it('pausing an end time row does not move its time-of-day target', () => {
+    let l = apply(list([r('e', { type: 'endtime', endTime: '00:10:00' })]), { type: 'start' }, 0).list
+    const target = l.run!.scheduledEndAt
+    l = apply(l, { type: 'pause' }, 60_000).list
+    l = apply(l, { type: 'resume' }, 120_000).list
+    expect(l.run!.scheduledEndAt).toBe(target)
+    expect(view(l, 120_000).remainingMs).toBe(480_000)
+  })
+})

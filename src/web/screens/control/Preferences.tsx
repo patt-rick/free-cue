@@ -201,8 +201,19 @@ export function Preferences({ onClose, toast }: { onClose(): void; toast(t: stri
           )}
           {tab === 'network' && (
             <>
-              <Row label="Port" hint="Other devices connect on this port">
-                <code>{settings?.port}</code>
+              <Row
+                label="Port"
+                hint={
+                  settings && settings.port !== settings.configuredPort
+                    ? `In use: ${settings.port} (${settings.configuredPort} was busy). Changes apply after restarting FreeCue.`
+                    : 'Other devices connect on this port. Changes apply after restarting FreeCue.'
+                }
+              >
+                {desktop ? (
+                  <PortField current={settings?.configuredPort ?? 4410} onSave={(port) => void send({ type: 'setSettings', patch: { port } }).then(() => toast(`FreeCue will use port ${port} after a restart.`))} />
+                ) : (
+                  <code>{settings?.port}</code>
+                )}
               </Row>
               <Row label="Control PIN" hint={settings?.pinSet ? 'Set. Other devices need it to control the show.' : 'Not set. Anyone on the network with the control link can control the show.'}>
                 {desktop ? (
@@ -246,6 +257,20 @@ export function Preferences({ onClose, toast }: { onClose(): void; toast(t: stri
         )}
       </div>
     </Modal>
+  )
+}
+
+function PortField({ current, onSave }: { current: number; onSave(p: number): void }) {
+  const [v, setV] = useState(String(current))
+  const n = Number(v)
+  const valid = Number.isInteger(n) && n >= 1024 && n <= 65535
+  return (
+    <>
+      <input value={v} inputMode="numeric" onChange={(e) => setV(e.target.value.replace(/\D/g, ''))} style={{ width: 90 }} className={valid ? '' : 'invalid'} aria-label="Port" />
+      <button className="fc-btn" disabled={!valid || n === current} onClick={() => onSave(n)}>
+        Save
+      </button>
+    </>
   )
 }
 

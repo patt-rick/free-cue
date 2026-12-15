@@ -22,7 +22,11 @@ function isTyping(t: EventTarget | null): boolean {
 /** Map a key event to an action; exported for tests. */
 export function handleShortcut(e: KeyboardEvent, d: ShortcutDeps): boolean {
   if (!d.enabled || isTyping(e.target)) return false
+  // any open dialog, menu or context menu owns the keyboard
+  if (typeof document !== 'undefined' && document.querySelector('.fc-overlay, .fc-menu-pop')) return false
   const { list, selected, send } = d
+  // holding a key must never fire GO (or add rows) repeatedly
+  if (e.repeat && (e.key === ' ' || e.key === 'Enter' || e.key === 'Delete' || e.altKey || e.ctrlKey || e.metaKey)) return true
   if (!list) return false
   const ctrl = e.ctrlKey || e.metaKey
   const k = e.key

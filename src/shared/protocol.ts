@@ -109,6 +109,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
       .object({
         controlPin: z.string().regex(/^\d{4}$/).nullable(),
         fullscreenDisplayId: z.number().int().nullable(),
+        port: z.number().int().min(1024).max(65535),
       })
       .partial(),
   }),
@@ -148,7 +149,10 @@ export interface HelloAck {
 }
 
 export interface PublicSettings {
+  /** port in use right now */
   port: number
+  /** port FreeCue will try first on the next start */
+  configuredPort: number
   pinSet: boolean
   fullscreenDisplayId: number | null
   serverUtcOffsetMin: number

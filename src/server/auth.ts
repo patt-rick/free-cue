@@ -21,6 +21,8 @@ export type PinResult = 'ok' | 'bad' | 'locked'
 export class PinGuard {
   private failures = new Map<string, number[]>()
   private global: number[] = []
+  /** IPs that have entered the right PIN; a flood from elsewhere does not lock them out */
+  private known = new Set<string>()
 
   constructor(
     private readonly opts: { perIp?: number; total?: number; windowMs?: number; now?: () => number } = {},
@@ -36,9 +38,11 @@ export class PinGuard {
     const mine = this.prune(this.failures.get(ip) ?? [], now)
     this.global = this.prune(this.global, now)
     if (pin == null || pin === '') return mine.length >= (this.opts.perIp ?? 5) ? 'locked' : 'bad'
-    if (mine.length >= (this.opts.perIp ?? 5) || this.global.length >= (this.opts.total ?? 20)) return 'locked'
+    const globallyLocked = this.global.length >= (this.opts.total ?? 20) && !this.known.has(ip)
+    if (mine.length >= (this.opts.perIp ?? 5) || globallyLocked) return 'locked'
     if (safeEqual(pin, expected)) {
       this.failures.delete(ip)
+      this.known.add(ip)
       return 'ok'
     }
     mine.push(now)
@@ -60,6 +64,19 @@ export function originAllowed(origin: string | undefined, host: string | undefin
   } catch {
     return false
   }
+}
+
+/**
+ * Defeat DNS rebinding: the Host header must name this machine (loopback, a LAN address or the hostname),
+ * never an attacker's domain that happens to resolve here.
+ */
+export function hostAllowed(host: string | undefined, allowed: () => string[]): boolean {
+  if (!host) return false
+  let name = host.toLowerCase()
+  if (name.startsWith('[')) name = name.slice(0, name.indexOf(']') + 1)
+  else name = name.replace(/:\d+$/, '')
+  if (name === 'localhost' || name === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(name)) return true
+  return allowed().some((a) => a.toLowerCase() === name)
 }
 
 export function newToken(): string {

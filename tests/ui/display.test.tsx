@@ -18,7 +18,7 @@ function list(p: Partial<PublicList> = {}): PublicList {
   return { ...rest, canUndo: false, canRedo: false, rows: [row()], nextRowId: 'a', ...p }
 }
 const running = (startedAt = 0) => ({ rowId: 'a', startedAt, pausedAt: null, accumulatedPauseMs: 0, adjustMs: 0 })
-const settings = { port: 4410, pinSet: false, fullscreenDisplayId: null, serverUtcOffsetMin: 0 }
+const settings = { port: 4410, configuredPort: 4410, pinSet: false, fullscreenDisplayId: null, serverUtcOffsetMin: 0 }
 
 function show(l: PublicList, now: number, output: string | null = null) {
   return render(<DisplayView list={l} settings={settings} status="ok" now={now} output={output} />)

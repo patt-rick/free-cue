@@ -1,5 +1,3 @@
-import type { ListFile } from '../../shared/protocol'
-
 export interface OutputStatus {
   fullscreen: string | null
   presenter: string | null
@@ -27,7 +25,7 @@ export interface FreecueBridge {
   files: {
     exportList(listId: string): Promise<{ ok: boolean }>
     exportCsv(listId: string): Promise<{ ok: boolean }>
-    importList(): Promise<{ ok: boolean; file?: ListFile; error?: string }>
+    importList(listId: string): Promise<{ ok: boolean; rows?: number; error?: string }>
   }
   info(): Promise<{ version: string; port: number }>
 }

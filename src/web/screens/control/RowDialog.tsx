@@ -28,7 +28,7 @@ function toForm(r: Partial<Row> | undefined): Form {
     cue: r?.cue ?? '',
     name: r?.name ?? '',
     duration: formatHms(r?.durationMs ?? 600_000),
-    endTime: r?.endTime?.slice(0, 5) ?? '',
+    endTime: r?.endTime ? (r.endTime.endsWith(':00') ? r.endTime.slice(0, 5) : r.endTime) : '',
     alert1On: r ? r.alert1Ms != null : true,
     alert1: formatShort(r?.alert1Ms ?? 90_000),
     alert2On: r ? r.alert2Ms != null : false,

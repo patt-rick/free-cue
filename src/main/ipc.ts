@@ -6,6 +6,8 @@ import { ListFileSchema } from '../shared/protocol'
 import type { OutputKind, OutputManager } from './windows'
 
 export interface IpcDeps {
+  /** origin + path the app's own pages are served from */
+  baseUrl: () => string
   engine: Engine
   outputs: OutputManager
   token: string
@@ -46,8 +48,9 @@ export function registerIpc(d: IpcDeps): void {
   const isControl = (e: IpcMainEvent | IpcMainInvokeEvent) => d.outputs.control?.webContents.id === e.sender.id
   const win = (e: IpcMainInvokeEvent) => BrowserWindow.fromWebContents(e.sender) ?? undefined
 
+  const ownPage = (e: IpcMainEvent) => (e.senderFrame?.url ?? '').startsWith(d.baseUrl())
   ipcMain.on('freecue:token', (e) => {
-    e.returnValue = trusted(e) ? d.token : null
+    e.returnValue = trusted(e) && ownPage(e) ? d.token : null
   })
   ipcMain.on('freecue:isControl', (e) => {
     e.returnValue = isControl(e)
@@ -95,8 +98,8 @@ export function registerIpc(d: IpcDeps): void {
     return { ok: true }
   })
 
-  ipcMain.handle('file:importList', async (e) => {
-    if (!isControl(e)) return { ok: false }
+  ipcMain.handle('file:importList', async (e, listId: string) => {
+    if (!isControl(e) || typeof listId !== 'string') return { ok: false }
     const res = await dialog.showOpenDialog(win(e)!, {
       title: 'Import list',
       properties: ['openFile'],
@@ -106,7 +109,9 @@ export function registerIpc(d: IpcDeps): void {
     try {
       const parsed = ListFileSchema.safeParse(JSON.parse(fs.readFileSync(res.filePaths[0], 'utf8')))
       if (!parsed.success) return { ok: false, error: 'That file is not a FreeCue list.' }
-      return { ok: true, file: parsed.data }
+      const result = d.engine.dispatch(listId, { type: 'importList', file: parsed.data })
+      if (!result.ok) return { ok: false, error: result.error }
+      return { ok: true, rows: parsed.data.list.rows.length }
     } catch (err) {
       return { ok: false, error: `Could not read the file: ${(err as Error).message}` }
     }

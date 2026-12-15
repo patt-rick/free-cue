@@ -62,7 +62,8 @@ export class Engine extends EventEmitter<EngineEvents> {
   publicSettings(): PublicSettings {
     const s = this.show.settings
     return {
-      port: s.port,
+      port: this.boundPort ?? s.port,
+      configuredPort: s.port,
       pinSet: s.controlPin != null,
       fullscreenDisplayId: s.fullscreenDisplayId,
       serverUtcOffsetMin: this.offset(),
@@ -73,10 +74,12 @@ export class Engine extends EventEmitter<EngineEvents> {
     return this.offset()
   }
 
-  setPort(port: number): void {
-    this.show = { ...this.show, settings: { ...this.show.settings, port } }
+  /** Record the port actually bound (the configured one may have been busy). Does not change the saved preference. */
+  setBoundPort(port: number): void {
+    this.boundPort = port
     this.emit('settings', this.publicSettings())
   }
+  private boundPort: number | null = null
 
   dispatch(listId: string | null, cmd: Command): CmdResult {
     if (SHOW_COMMANDS.has(cmd.type)) return this.dispatchShow(cmd)

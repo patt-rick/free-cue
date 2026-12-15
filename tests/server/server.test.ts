@@ -164,3 +164,30 @@ describe('auth helpers', () => {
     expect(g.check('d', '9', '9')).toBe('locked')
   })
 })
+
+describe('DNS rebinding', () => {
+  it('rejects requests whose Host is not this machine', async () => {
+    const { hostAllowed } = await import('../../src/server/auth')
+    const lan = () => ['192.168.1.20', 'studio-pc']
+    expect(hostAllowed('127.0.0.1:4410', lan)).toBe(true)
+    expect(hostAllowed('localhost:5173', lan)).toBe(true)
+    expect(hostAllowed('[::1]:4410', lan)).toBe(true)
+    expect(hostAllowed('192.168.1.20:4410', lan)).toBe(true)
+    expect(hostAllowed('studio-pc:4410', lan)).toBe(true)
+    expect(hostAllowed('evil.example:4410', lan)).toBe(false)
+    expect(hostAllowed(undefined, lan)).toBe(false)
+  })
+  it('the live server refuses a rebinding Host header', async () => {
+    const { url } = await boot()
+    const http = await import('node:http')
+    const status = await new Promise<number>((resolve, reject) => {
+      const req = http.request(`${url}/api/health`, { headers: { host: 'evil.example:4410' } }, (res) => {
+        res.resume()
+        resolve(res.statusCode ?? 0)
+      })
+      req.on('error', reject)
+      req.end()
+    })
+    expect(status).toBe(403)
+  })
+})

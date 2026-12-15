@@ -140,7 +140,7 @@ export function CueGrid({
         break
       case 'duration': {
         const ms = parseDuration(text)
-        if (ms == null) return false
+        if (ms == null || ms <= 0) return false
         patch.durationMs = ms
         break
       }
