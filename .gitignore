@@ -5,3 +5,7 @@ dist/
 .DS_Store
 test-results/
 .scratch/
+
+# local research material (third-party screenshots) — not published
+research_notes/
+reports/
