@@ -139,6 +139,7 @@ export function Preferences({ onClose, toast }: { onClose(): void; toast(t: stri
               <Slider label="Timer size" value={s.size.digits} onChange={(v) => patch({ size: { digits: v } })} />
               <Slider label="Name size" value={s.size.name} onChange={(v) => patch({ size: { name: v } })} />
               <Slider label="Clock size" value={s.size.clock} onChange={(v) => patch({ size: { clock: v } })} />
+              <Slider label="Message size" value={s.size.message ?? 100} max={300} onChange={(v) => patch({ size: { message: v } })} />
               <Row label="Show">
                 <div className="fc-checks">
                   {(['clock', 'name', 'progress', 'message', 'logo'] as (keyof DisplayStyle['show'])[]).map((k) => (

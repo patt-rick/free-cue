@@ -9,7 +9,7 @@ import type { ListState, Row } from '../../src/shared/types'
 
 const r = (id: string, p: Partial<Row> = {}): Row => ({
   id, cue: id.toUpperCase(), name: id, type: 'countdown', durationMs: 60_000, endTime: null,
-  alert1Ms: 30_000, alert2Ms: null, endAction: 'hold', notes: '', speed: 100, forceStart: false, startTime: null, ...p,
+  alert1Ms: 30_000, alert2Ms: null, endAction: 'hold', notes: '', speed: 100, forceStart: false, startTime: null, autoMessage: '', autoMessagePct: null, ...p,
 })
 const list = (p: Partial<ListState> = {}): ListState => ({ ...newList('Main'), rows: [r('a'), r('b')], nextRowId: 'a', ...p })
 const running = { rowId: 'a', startedAt: 0, pausedAt: null, accumulatedPauseMs: 0, adjustMs: 0 }

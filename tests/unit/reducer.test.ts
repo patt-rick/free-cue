@@ -9,7 +9,7 @@ import type { EndAction, ListState, Row } from '../../src/shared/types'
 const ctx = (now: number) => ({ now, offsetMin: 0 })
 const r = (id: string, p: Partial<Row> = {}): Row => ({
   id, cue: '', name: id, type: 'countdown', durationMs: 10_000, endTime: null,
-  alert1Ms: null, alert2Ms: null, endAction: 'hold', notes: '', speed: 100, forceStart: false, startTime: null, ...p,
+  alert1Ms: null, alert2Ms: null, endAction: 'hold', notes: '', speed: 100, forceStart: false, startTime: null, autoMessage: '', autoMessagePct: null, ...p,
 })
 function list(rows: Row[], p: Partial<ListState> = {}): ListState {
   return { ...newList('L'), rows, ...p }
@@ -227,5 +227,33 @@ describe('review regressions', () => {
     l = apply(l, { type: 'resume' }, 120_000).list
     expect(l.run!.scheduledEndAt).toBe(target)
     expect(view(l, 120_000).remainingMs).toBe(480_000)
+  })
+})
+
+describe('auto message and message size', () => {
+  it('a size patch keeps the other sizes, including message', async () => {
+    const { StylePatchSchema } = await import('../../src/shared/protocol')
+    const parsed = StylePatchSchema.parse({ size: { digits: 120 } })
+    expect(parsed.size).toEqual({ digits: 120 })
+  })
+  it('stored styles without a message size read as 100', async () => {
+    const { DisplayStyleSchema } = await import('../../src/shared/protocol')
+    const { defaultStyle } = await import('../../src/shared/defaults')
+    const old = defaultStyle() as unknown as Record<string, unknown>
+    old.size = { digits: 100, name: 100, clock: 100 }
+    expect(DisplayStyleSchema.parse(old).size.message).toBe(100)
+  })
+  it('sanitizeRow drops the percent when the row is no longer a countdown', async () => {
+    const { sanitizeRow } = await import('../../src/engine/reducer')
+    expect(sanitizeRow(r('a', { type: 'countup', autoMessage: 'x', autoMessagePct: 50 })).autoMessagePct).toBeNull()
+    expect(sanitizeRow(r('a', { type: 'countdown', autoMessage: 'x', autoMessagePct: 50 })).autoMessagePct).toBe(50)
+    expect(sanitizeRow(r('a', { type: 'countdown', autoMessage: '  ', autoMessagePct: 50 })).autoMessagePct).toBeNull()
+  })
+  it('stored rows from older versions get the auto message defaults', async () => {
+    const { StoredRowSchema } = await import('../../src/shared/protocol')
+    const { autoMessage: _a, autoMessagePct: _p, ...old } = r('a')
+    const parsed = StoredRowSchema.parse(old)
+    expect(parsed.autoMessage).toBe('')
+    expect(parsed.autoMessagePct).toBeNull()
   })
 })

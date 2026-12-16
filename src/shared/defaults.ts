@@ -16,7 +16,7 @@ export function defaultStyle(): DisplayStyle {
     font: 'Inter',
     bold: true,
     show: { clock: true, name: true, progress: true, message: true, logo: false },
-    size: { digits: 100, name: 100, clock: 100 },
+    size: { digits: 100, name: 100, clock: 100, message: 100 },
     progressDirection: 'ltr',
     clock24h: true,
     clockSeconds: false,
@@ -79,6 +79,8 @@ export function newRow(type: RowType, opts: { now?: number; offsetMin?: number }
     speed: 100,
     forceStart: false,
     startTime: null,
+    autoMessage: '',
+    autoMessagePct: null,
   }
 }
 

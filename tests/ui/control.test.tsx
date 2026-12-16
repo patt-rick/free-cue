@@ -11,7 +11,7 @@ import { autoMonitorLabel } from '../../src/web/screens/control/OutputBar'
 
 const row = (id: string, p: Partial<Row> = {}): Row => ({
   id, cue: '', name: id, type: 'countdown', durationMs: 60_000, endTime: null,
-  alert1Ms: null, alert2Ms: null, endAction: 'hold', notes: '', speed: 100, forceStart: false, startTime: null, ...p,
+  alert1Ms: null, alert2Ms: null, endAction: 'hold', notes: '', speed: 100, forceStart: false, startTime: null, autoMessage: '', autoMessagePct: null, ...p,
 })
 function list(p: Partial<PublicList> = {}): PublicList {
   const { undo: _u, redo: _r, log: _l, forceFired: _f, lastImportId: _i, ...rest } = newList('L')
@@ -73,12 +73,19 @@ describe('row dialog validation', () => {
   const base = {
     type: 'countdown' as const, cue: '', name: 'x', duration: '5:00', endTime: '', alert1On: true, alert1: '1:00',
     alert2On: false, alert2: '0:30', endAction: 'hold' as const, duplicates: '1', speed: '100', forceStart: false, startTime: '',
+    autoMessageOn: false, autoMessagePct: '80', autoMessage: '',
   }
   it('parses a valid countdown', () => {
     const r = validate(base)
     expect(r.fields?.durationMs).toBe(300_000)
     expect(r.fields?.alert1Ms).toBe(60_000)
     expect(r.fields?.alert2Ms).toBeNull()
+  })
+  it('validates the auto message', () => {
+    expect(validate({ ...base, autoMessageOn: true, autoMessage: 'Wrap up', autoMessagePct: '75' }).fields?.autoMessagePct).toBe(75)
+    expect(validate({ ...base, autoMessageOn: true, autoMessage: 'Wrap up', autoMessagePct: '100' }).errors.autoMessagePct).toBeTruthy()
+    expect(validate({ ...base, autoMessageOn: true, autoMessage: ' ', autoMessagePct: '50' }).errors.autoMessage).toBeTruthy()
+    expect(validate({ ...base, type: 'countup', autoMessageOn: true, autoMessage: 'x', autoMessagePct: '50' }).fields?.autoMessagePct).toBeNull()
   })
   it('rejects a bad duration and a bad end time', () => {
     expect(validate({ ...base, duration: 'abc' }).errors.duration).toBeTruthy()

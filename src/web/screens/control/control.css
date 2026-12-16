@@ -1320,3 +1320,15 @@ select.invalid {
   flex: 1;
   max-width: 320px;
 }
+
+.fc-automsg-badge {
+  flex: none;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 16px;
+  background: rgba(127, 127, 127, 0.18);
+  opacity: 0.85;
+  white-space: nowrap;
+}

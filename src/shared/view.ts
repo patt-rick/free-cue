@@ -41,6 +41,19 @@ export function activeView(list: ViewSource | null, now: number): ActiveView {
   return { row: cued, view: computeTimer(cued, null, now), cuedOnly: !!cued }
 }
 
+/**
+ * A countdown row's automatic message, once the running row has used autoMessagePct of its time.
+ * Derived from the timer so every output agrees without engine state; it stays up (through pause,
+ * hold and overtime) until another row runs or the row stops.
+ */
+export function autoMessageOf(active: ActiveView): string | null {
+  const { row, view, cuedOnly } = active
+  if (!row || cuedOnly || row.type !== 'countdown' || row.autoMessagePct == null) return null
+  const text = row.autoMessage?.trim()
+  if (!text || view.phase === 'idle') return null
+  return view.progress >= row.autoMessagePct / 100 ? text : null
+}
+
 export function timerText(row: Row | null, view: TimerView, style: DisplayStyle): string {
   if (!row) return formatTimer(0, { hideLeadingZeros: style.hideLeadingZeros, alwaysShowHours: style.alwaysShowHours })
   return formatTimer(view.displayMs, {

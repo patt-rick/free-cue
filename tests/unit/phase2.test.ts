@@ -11,7 +11,7 @@ import type { CueEvent, ListState, Row } from '../../src/shared/types'
 const ctx = (now: number) => ({ now, offsetMin: 0 })
 const r = (id: string, p: Partial<Row> = {}): Row => ({
   id, cue: id.toUpperCase(), name: id, type: 'countdown', durationMs: 10_000, endTime: null,
-  alert1Ms: null, alert2Ms: null, endAction: 'hold', notes: '', speed: 100, forceStart: false, startTime: null, ...p,
+  alert1Ms: null, alert2Ms: null, endAction: 'hold', notes: '', speed: 100, forceStart: false, startTime: null, autoMessage: '', autoMessagePct: null, ...p,
 })
 const list = (rows: Row[], p: Partial<ListState> = {}): ListState => ({ ...newList('L'), rows, ...p })
 const apply = (l: ListState, cmd: ListCommand, now = 0) => applyCommand(l, cmd, ctx(now))

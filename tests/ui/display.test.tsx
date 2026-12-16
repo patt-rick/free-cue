@@ -10,7 +10,7 @@ import { parseRoute } from '../../src/web/App'
 
 const row = (p: Partial<Row> = {}): Row => ({
   id: 'a', cue: '', name: 'Keynote', type: 'countdown', durationMs: 60_000, endTime: null,
-  alert1Ms: 40_000, alert2Ms: 20_000, endAction: 'hold', notes: '', speed: 100, forceStart: false, startTime: null, ...p,
+  alert1Ms: 40_000, alert2Ms: 20_000, endAction: 'hold', notes: '', speed: 100, forceStart: false, startTime: null, autoMessage: '', autoMessagePct: null, ...p,
 })
 
 function list(p: Partial<PublicList> = {}): PublicList {
@@ -102,5 +102,45 @@ describe('clock offset and routes', () => {
   it('parses hash routes', () => {
     expect(parseRoute('#/display?list=abc&output=ndi')).toEqual({ screen: 'display', listId: 'abc', output: 'ndi' })
     expect(parseRoute('')).toEqual({ screen: 'control', listId: null, output: null })
+  })
+})
+
+describe('auto message, message size and progress bar', () => {
+  const auto = { autoMessage: 'Please wrap up', autoMessagePct: 50 }
+  const msg = () => screen.queryByTestId('message')?.textContent ?? null
+
+  it('shows the row message once the countdown reaches its percent', () => {
+    show(list({ rows: [row(auto)], run: running() }), 29_000)
+    expect(msg()).toBeNull()
+  })
+  it('shows it at and after the percent', () => {
+    show(list({ rows: [row(auto)], run: running() }), 30_000)
+    expect(msg()).toBe('Please wrap up')
+  })
+  it('does not show it for a cued row that is not running', () => {
+    show(list({ rows: [row(auto)] }), 30_000)
+    expect(msg()).toBeNull()
+  })
+  it('a message the operator shows wins', () => {
+    show(list({ rows: [row(auto)], run: running(), message: { text: 'Manual', visible: true, mode: 'bar' } }), 40_000)
+    expect(msg()).toBe('Manual')
+  })
+  it('respects the message toggle', () => {
+    const l = list({ rows: [row(auto)], run: running() })
+    l.style = { ...l.style, show: { ...l.style.show, message: false } }
+    show(l, 40_000)
+    expect(msg()).toBeNull()
+  })
+  it('scales the message with the message size', () => {
+    const l = list({ message: { text: 'Hi', visible: true, mode: 'bar' } })
+    l.style = { ...l.style, size: { ...l.style.size, message: 200 } }
+    show(l, 0)
+    expect(screen.getByTestId('message').style.fontSize).toBe('calc(10vmin)')
+  })
+  it('draws only the time left, so the used part shows the page', () => {
+    show(list({ run: running() }), 15_000)
+    const left = document.querySelector('.fc-progress-left') as HTMLElement
+    expect(left.style.width).toBe('75%')
+    expect(left.style.right).toBe('0px')
   })
 })

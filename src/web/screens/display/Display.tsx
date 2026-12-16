@@ -7,7 +7,7 @@ import type { PublicList } from '../../../shared/types'
 import { useNow } from '../../api/clock'
 import { useShow, type ConnStatus } from '../../api/socket'
 import { bridge } from '../../lib/bridge'
-import { activeView, timerText } from '../../lib/view'
+import { activeView, autoMessageOf, timerText } from '../../lib/view'
 import './display.css'
 
 export interface DisplayViewProps {
@@ -31,14 +31,19 @@ export function fontFamily(name: string): string {
 export function DisplayView({ list, settings, status, now, output }: DisplayViewProps) {
   const style = list?.style ?? defaultStyle()
   const offsetMin = settings?.serverUtcOffsetMin ?? -new Date().getTimezoneOffset()
-  const { row, view, cuedOnly } = activeView(list, now)
+  const active = activeView(list, now)
+  const { row, view, cuedOnly } = active
   const state = row ? view.state : 'idle'
   const colors = style.colors[state]
   const transparent = output === 'ndi' && style.ndiAlpha
   const clockText = formatClock(now, { h24: style.clock24h, seconds: style.clockSeconds, offsetMin })
   const message = list?.message
-  const showMessage = !!message && message.visible && message.text.trim() !== '' && style.show.message
-  const fullMessage = showMessage && message!.mode === 'full'
+  const manualMessage = !!message && message.visible && message.text.trim() !== ''
+  // a message the operator shows wins over the row's automatic one
+  const messageText = manualMessage ? message!.text : autoMessageOf(active)
+  const showMessage = messageText != null && style.show.message
+  const fullMessage = showMessage && manualMessage && message!.mode === 'full'
+  const messageScale = (style.size.message ?? 100) / 100
 
   const rootStyle: CSSProperties = {
     background: transparent ? 'transparent' : colors.bg,
@@ -67,12 +72,18 @@ export function DisplayView({ list, settings, status, now, output }: DisplayView
             {clockText}
           </div>
         )}
-        {showMessage && !fullMessage && <div className="fc-message">{message!.text}</div>}
+        {showMessage && !fullMessage && (
+          <div className="fc-message" data-testid="message" style={{ fontSize: `calc(5vmin * ${messageScale})` }}>
+            {messageText}
+          </div>
+        )}
         {style.show.logo && style.logo && <img className="fc-logo" src={style.logo} alt="" />}
       </div>
       <div className="fc-center">
         {fullMessage ? (
-          <div className="fc-fullmessage">{message!.text}</div>
+          <div className="fc-fullmessage" data-testid="message" style={{ fontSize: `calc(9vmin * ${messageScale})` }}>
+            {messageText}
+          </div>
         ) : (
           <>
             <div
@@ -92,11 +103,12 @@ export function DisplayView({ list, settings, status, now, output }: DisplayView
       </div>
       {showProgress && (
         <div className="fc-progress">
+          {/* only the time left is drawn; the used part shows the page behind it */}
           <div
-            className="fc-progress-used"
+            className="fc-progress-left"
             style={{
-              width: `${used * 100}%`,
-              [style.progressDirection === 'ltr' ? 'left' : 'right']: 0,
+              width: `${(1 - used) * 100}%`,
+              [style.progressDirection === 'ltr' ? 'right' : 'left']: 0,
             }}
           />
         </div>

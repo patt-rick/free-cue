@@ -289,7 +289,14 @@ export function CueGrid({
                         onDone={() => setEditing(null)}
                       />
                     ) : (
-                      <span className="fc-cell-text">{text}</span>
+                      <>
+                        <span className="fc-cell-text">{text}</span>
+                        {c.key === 'name' && r.type === 'countdown' && r.autoMessagePct != null && (
+                          <span className="fc-automsg-badge" title={`Shows "${r.autoMessage}" at ${r.autoMessagePct}%`}>
+                            💬 {r.autoMessagePct}%
+                          </span>
+                        )}
+                      </>
                     )}
                   </div>
                 )

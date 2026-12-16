@@ -40,7 +40,6 @@
 }
 .fc-message {
   flex: 1;
-  font-size: 5vmin;
   line-height: 1.1;
   font-weight: 500;
   white-space: pre-wrap;
@@ -82,7 +81,6 @@
   opacity: 0.55;
 }
 .fc-fullmessage {
-  font-size: 9vmin;
   line-height: 1.12;
   text-align: center;
   padding: 0 5vw;
@@ -97,14 +95,14 @@
   height: 5.5vh;
   border-radius: 1.2vh;
   border: 0.25vh solid rgba(160, 160, 160, 0.8);
-  background: #4caf50;
+  background: transparent;
   overflow: hidden;
 }
-.fc-progress-used {
+.fc-progress-left {
   position: absolute;
   top: 0;
   bottom: 0;
-  background: #0b0b0b;
+  background: #4caf50;
   transition: width 120ms linear;
 }
 .fc-offline {

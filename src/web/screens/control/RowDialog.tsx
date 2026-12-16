@@ -23,6 +23,9 @@ interface Form {
   speed: string
   forceStart: boolean
   startTime: string
+  autoMessageOn: boolean
+  autoMessagePct: string
+  autoMessage: string
 }
 
 function toForm(r: Partial<Row> | undefined): Form {
@@ -41,6 +44,9 @@ function toForm(r: Partial<Row> | undefined): Form {
     speed: String(r?.speed ?? 100),
     forceStart: r?.forceStart ?? false,
     startTime: r?.startTime ? (r.startTime.endsWith(':00') ? r.startTime.slice(0, 5) : r.startTime) : '',
+    autoMessageOn: r?.autoMessagePct != null,
+    autoMessagePct: String(r?.autoMessagePct ?? 80),
+    autoMessage: r?.autoMessage ?? '',
   }
 }
 
@@ -71,6 +77,11 @@ export function validate(f: Form): { fields?: Partial<RowFields>; errors: Partia
   const runnable = f.type !== 'text' && f.type !== 'spacer'
   const startTime = runnable && f.forceStart ? parseTimeOfDay(f.startTime) : null
   if (runnable && f.forceStart && !startTime) errors.startTime = 'Enter a time of day like 09:00'
+  const autoOn = f.type === 'countdown' && !!f.autoMessageOn
+  const autoPct = Number(f.autoMessagePct ?? '')
+  const autoText = (f.autoMessage ?? '').trim().slice(0, 500)
+  if (autoOn && (!Number.isInteger(autoPct) || autoPct < 1 || autoPct > 99)) errors.autoMessagePct = '1 to 99'
+  if (autoOn && !autoText) errors.autoMessage = 'Enter the message to show'
   if (Object.keys(errors).length) return { errors }
   return {
     errors,
@@ -86,6 +97,8 @@ export function validate(f: Form): { fields?: Partial<RowFields>; errors: Partia
       speed: speedable ? speed : 100,
       forceStart: runnable && f.forceStart,
       startTime: runnable && f.forceStart ? startTime : null,
+      autoMessage: autoOn ? autoText : (f.autoMessage ?? '').trim().slice(0, 500),
+      autoMessagePct: autoOn ? autoPct : null,
     },
   }
 }
@@ -212,6 +225,36 @@ export function RowDialog({ state, onClose, onCreated }: { state: RowDialogState
               <small>starts by itself</small>
             </div>
             {errors.startTime && <em>{errors.startTime}</em>}
+          </div>
+        )}
+        {form.type === 'countdown' && (
+          <div className="fc-field">
+            <span>Message</span>
+            <div className="fc-inline">
+              <input type="checkbox" checked={form.autoMessageOn} onChange={(e) => set('autoMessageOn', e.target.checked)} aria-label="Show a message automatically" />
+              <small>at</small>
+              <input
+                value={form.autoMessagePct}
+                inputMode="numeric"
+                style={{ width: 48 }}
+                disabled={!form.autoMessageOn}
+                onChange={(e) => set('autoMessagePct', e.target.value.replace(/\D/g, ''))}
+                className={errors.autoMessagePct ? 'invalid' : ''}
+                aria-label="Message at percent"
+              />
+              <small>% of the time</small>
+            </div>
+            <input
+              value={form.autoMessage}
+              placeholder="e.g. Please wrap up"
+              maxLength={500}
+              disabled={!form.autoMessageOn}
+              onChange={(e) => set('autoMessage', e.target.value)}
+              className={errors.autoMessage ? 'invalid' : ''}
+              aria-label="Automatic message"
+              style={{ gridColumn: 2 }}
+            />
+            {(errors.autoMessagePct || errors.autoMessage) && <em>{errors.autoMessagePct ?? errors.autoMessage}</em>}
           </div>
         )}
         {state.mode === 'new' && (

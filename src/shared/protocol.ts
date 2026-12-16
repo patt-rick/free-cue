@@ -6,6 +6,7 @@ const ms = z.number().int().min(0).max(MAX_MS)
 const hms = z.string().regex(/^\d{2}:\d{2}:\d{2}$/)
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 const id = z.string().min(1).max(64)
+const pct = z.number().int().min(1).max(99)
 
 export const RowTypeSchema = z.enum(ROW_TYPES as [string, ...string[]]) as z.ZodType<import('./types').RowType>
 export const EndActionSchema = z.enum(END_ACTIONS as [string, ...string[]]) as z.ZodType<import('./types').EndAction>
@@ -23,6 +24,8 @@ export const RowFieldsSchema = z.object({
   speed: z.number().int().min(10).max(150),
   forceStart: z.boolean(),
   startTime: hms.nullable(),
+  autoMessage: z.string().max(500),
+  autoMessagePct: pct.nullable(),
 })
 
 export const RowSchema = RowFieldsSchema.extend({ id })
@@ -32,6 +35,8 @@ export const StoredRowSchema = RowSchema.extend({
   speed: z.number().int().min(10).max(150).default(100),
   forceStart: z.boolean().default(false),
   startTime: hms.nullable().default(null),
+  autoMessage: z.string().max(500).default(''),
+  autoMessagePct: pct.nullable().default(null),
 })
 
 const StateColorsSchema = z.object({ bg: color, fg: color })
@@ -54,10 +59,12 @@ export const DisplayStyleSchema = z.object({
   font: z.string().max(60),
   bold: z.boolean(),
   show: z.object({ clock: z.boolean(), name: z.boolean(), progress: z.boolean(), message: z.boolean(), logo: z.boolean() }),
+  // message defaults only when reading stored styles; StylePatchSchema redefines size without defaults
   size: z.object({
     digits: z.number().min(50).max(150),
     name: z.number().min(50).max(150),
     clock: z.number().min(50).max(150),
+    message: z.number().min(50).max(300).default(100),
   }),
   progressDirection: z.enum(['ltr', 'rtl']),
   clock24h: z.boolean(),
@@ -76,7 +83,15 @@ export const StylePatchSchema = DisplayStyleSchema.extend({
   sounds: SoundsSchema.partial(),
   colors: z.object({ idle: P, normal: P, alert1: P, alert2: P, overtime: P, paused: P }).partial(),
   show: DisplayStyleSchema.shape.show.partial(),
-  size: DisplayStyleSchema.shape.size.partial(),
+  // no defaults here: a patch of one size must not reset the others
+  size: z
+    .object({
+      digits: z.number().min(50).max(150),
+      name: z.number().min(50).max(150),
+      clock: z.number().min(50).max(150),
+      message: z.number().min(50).max(300),
+    })
+    .partial(),
 }).partial()
 
 export const ListFileSchema = z.object({

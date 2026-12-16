@@ -54,6 +54,16 @@ export function Presenter({ listId }: { listId: string | null }) {
 
   return (
     <div className={`fc-presenter${over ? ' hovering' : ''}`}>
+      <div className="fc-pr-face">
+        {pin ? (
+          <div className="fc-pr-note">Open FreeCue on the operator computer to use the presenter window.</div>
+        ) : (
+          <DisplayView list={list} settings={show.settings} status={show.status} now={now} output="presenter" />
+        )}
+      </div>
+      {/* Keep the controls AFTER the face. Electron builds the window's drag area by walking
+          -webkit-app-region boxes in DOM order (drag adds, no-drag subtracts); a drag face
+          coming later would re-add the buttons under the overlay and swallow their clicks. */}
       <div className="fc-pr-controls">
         <div className="fc-pr-drag" title="Drag to move" />
         <div className="fc-pr-presets">
@@ -90,13 +100,6 @@ export function Presenter({ listId }: { listId: string | null }) {
             −1
           </button>
         </div>
-      </div>
-      <div className="fc-pr-face">
-        {pin ? (
-          <div className="fc-pr-note">Open FreeCue on the operator computer to use the presenter window.</div>
-        ) : (
-          <DisplayView list={list} settings={show.settings} status={show.status} now={now} output="presenter" />
-        )}
       </div>
     </div>
   )

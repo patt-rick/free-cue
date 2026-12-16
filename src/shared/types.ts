@@ -24,6 +24,10 @@ export interface Row {
   forceStart: boolean
   /** "HH:MM:SS" venue time, used by force start (and as a schedule anchor) */
   startTime: string | null
+  /** countdowns: message shown on the outputs once the row reaches autoMessagePct of its time */
+  autoMessage: string
+  /** percent of the countdown elapsed (1–99), or null = off */
+  autoMessagePct: number | null
 }
 
 export type RowFields = Omit<Row, 'id'>
@@ -101,8 +105,8 @@ export interface DisplayStyle {
   font: string
   bold: boolean
   show: { clock: boolean; name: boolean; progress: boolean; message: boolean; logo: boolean }
-  /** percent, 50–150 */
-  size: { digits: number; name: number; clock: number }
+  /** percent, 50–150 (message: 50–300) */
+  size: { digits: number; name: number; clock: number; message: number }
   /** direction in which the used part of the bar grows */
   progressDirection: 'ltr' | 'rtl'
   clock24h: boolean

@@ -151,6 +151,9 @@ export function sanitizeRow(row: Row): Row {
   if (!speedAdjustable(r)) r.speed = 100
   if (r.forceStart && !r.startTime) r.forceStart = false
   if (!isRunnable(r)) r.forceStart = false
+  if (r.type !== 'countdown') r.autoMessagePct = null
+  if (typeof r.autoMessage !== 'string') r.autoMessage = ''
+  if (r.autoMessagePct != null && !r.autoMessage.trim()) r.autoMessagePct = null
   return r
 }
 

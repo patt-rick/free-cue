@@ -17,6 +17,8 @@ export function row(over = {}) {
     speed: 100,
     forceStart: false,
     startTime: null,
+    autoMessage: '',
+    autoMessagePct: null,
     ...over,
   }
 }
