@@ -31,6 +31,15 @@ export interface FreecueBridge {
   /** presenter window only: the main process reports when the cursor is over the window */
   onPresenterHover?(cb: (over: boolean) => void): () => void
   info(): Promise<{ version: string; port: number }>
+  /** desktop app only (absent in LAN browsers): the auto-updater; every call answers null outside the control window */
+  updates?: {
+    get(): Promise<import('../../shared/protocol').UpdateState | null>
+    check(): Promise<void>
+    download(): Promise<void>
+    install(): Promise<boolean>
+    setAuto(on: boolean): Promise<void>
+    onStatus(cb: (s: import('../../shared/protocol').UpdateState) => void): () => void
+  }
   integrationsStatus(): Promise<import('../../shared/protocol').IntegrationStatus | null>
 }
 

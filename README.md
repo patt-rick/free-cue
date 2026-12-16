@@ -49,6 +49,12 @@ Keyboard: Space start · Shift+Space pause · Alt+R restart · Ctrl+Enter stop �
 
 If phones or other computers can't connect, allow FreeCue through Windows Defender Firewall for private networks.
 
+### Updates
+
+FreeCue checks GitHub for a new version a few seconds after it starts and every 6 hours, and downloads it in the background. It never installs an update by itself, so a show is never interrupted. When an update is ready, a blue bar offers **Restart to update**. FreeCue asks first, warns if a timer is running, then closes, installs and opens again. The running timer keeps counting; reopen the fullscreen, presenter and NDI outputs afterwards (browser displays reconnect by themselves). Turn automatic checks off, or check by hand, in **Preferences → General → Updates**.
+
+Versions 0.2.1 and older have no updater: install 0.2.2 once by hand, and later versions come by themselves.
+
 ## Develop
 
 Requires Node 22+ and, for the NDI module, the Visual Studio C++ build tools.
@@ -61,7 +67,8 @@ npm start            # run the built app
 npm test             # unit, server and UI tests (Vitest)
 npm run e2e          # browser end-to-end smoke test (needs: npx playwright install chromium-headless-shell)
 npm run serve        # engine + web app without Electron, on port 4490
-npm run dist         # Windows installer in dist/
+npm run dist         # Windows installer in dist/ (never publishes)
+npm run release      # build and publish a GitHub release the auto-updater reads (gh CLI; bump the version first)
 ```
 
 Architecture: a pure TypeScript engine (`src/engine`) runs in Electron's main process and owns all state. A Fastify + Socket.IO server (`src/server`, port 4410) serves one React app (`src/web`) whose routes are the control screen, the display and the presenter view. Every window and every browser is a client of that server. Screens compute the countdown locally from the run's start anchor and a synced server clock, so displays stay smooth and in step.

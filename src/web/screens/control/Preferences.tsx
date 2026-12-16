@@ -5,6 +5,7 @@ import { useShowContext } from '../../api/socket'
 import { bridge } from '../../lib/bridge'
 import { Modal } from './Modal'
 import { IntegrationsTab } from './IntegrationsTab'
+import { UpdateSection } from './Updates'
 import { SOUND_IDS, type SoundId } from '../../../shared/types'
 import { SOUND_LABEL, playSound, unlockAudio } from '../../lib/sound'
 import type { ToastKind } from './Toasts'
@@ -198,6 +199,7 @@ export function Preferences({ onClose, toast }: { onClose(): void; toast(t: stri
               <Row label="Hide leading zeros" hint="5:00 instead of 05:00">
                 <Toggle checked={s.hideLeadingZeros} onChange={(v) => patch({ hideLeadingZeros: v })} label="Hide leading zeros" />
               </Row>
+              <UpdateSection />
             </>
           )}
           {tab === 'sounds' && (

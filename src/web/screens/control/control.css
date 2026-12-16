@@ -174,6 +174,19 @@
   border-bottom: 1px solid #f0d78a;
   font-weight: 500;
 }
+.fc-update-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+  background: #e3f0ff;
+  color: #0b3a75;
+  border-bottom-color: #b9d6fb;
+}
+.fc-update-banner > span {
+  flex: 1;
+}
 
 /* ---------- command bar ---------- */
 .fc-commandbar {

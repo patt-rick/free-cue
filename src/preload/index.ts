@@ -32,6 +32,18 @@ const api = {
     return () => ipcRenderer.removeListener('presenter:hover', h)
   },
   info: () => ipcRenderer.invoke('app:info'),
+  updates: {
+    get: () => ipcRenderer.invoke('update:get'),
+    check: () => ipcRenderer.invoke('update:check'),
+    download: () => ipcRenderer.invoke('update:download'),
+    install: () => ipcRenderer.invoke('update:install'),
+    setAuto: (on: boolean) => ipcRenderer.invoke('update:setAuto', on),
+    onStatus: (cb: (s: unknown) => void) => {
+      const h = (_e: unknown, s: unknown) => cb(s)
+      ipcRenderer.on('update:status', h)
+      return () => ipcRenderer.removeListener('update:status', h)
+    },
+  },
   integrationsStatus: () => ipcRenderer.invoke('integrations:status'),
 }
 

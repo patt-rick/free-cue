@@ -18,6 +18,7 @@ import { useSoundCues } from '../../lib/sound'
 import { SharePanel } from './SharePanel'
 import { Toasts, useToasts } from './Toasts'
 import { useShortcuts } from './useShortcuts'
+import { UpdateBanner } from './Updates'
 import './control.css'
 
 export function Control({ initialListId }: { initialListId: string | null }) {
@@ -142,6 +143,7 @@ export function Control({ initialListId }: { initialListId: string | null }) {
           onReport={() => setReportOpen(true)}
           toast={toasts.push}
         />
+        <UpdateBanner />
         {offline && <div className="fc-banner">{status === 'connecting' ? 'Connecting…' : 'Reconnecting… Controls are paused until the connection is back.'}</div>}
         <CommandBar
           selected={selected}

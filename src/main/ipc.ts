@@ -15,6 +15,7 @@ export interface IpcDeps {
   port: () => number
   version: string
   log: (msg: string) => void
+  updater: import('./updater').Updater
 }
 
 const KINDS = new Set<OutputKind>(['fullscreen', 'presenter', 'preview', 'ndi'])
@@ -129,4 +130,12 @@ export function registerIpc(d: IpcDeps): void {
   })
 
   ipcMain.handle('app:info', () => ({ version: d.version, port: d.port() }))
+
+  ipcMain.handle('update:get', (e) => (isControl(e) ? d.updater.getState() : null))
+  ipcMain.handle('update:check', (e) => (isControl(e) ? d.updater.check() : undefined))
+  ipcMain.handle('update:download', (e) => (isControl(e) ? d.updater.download() : undefined))
+  ipcMain.handle('update:install', (e) => (isControl(e) ? d.updater.install() : false))
+  ipcMain.handle('update:setAuto', (e, on: unknown) => {
+    if (isControl(e) && typeof on === 'boolean') d.updater.setAuto(on)
+  })
 }

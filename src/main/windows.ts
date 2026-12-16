@@ -101,8 +101,8 @@ export class OutputManager {
     this.trackTrusted(win)
     win.once('ready-to-show', () => win.show())
     win.on('close', (e) => {
-      const running = this.engine.getShow().lists.some((l) => l.run && !l.run.ended && !isPaused(l.run))
-      if (running && !this.confirmQuit(win)) e.preventDefault()
+      if (this.quitForUpdate) return
+      if (this.timerRunning() && !this.confirmQuit(win)) e.preventDefault()
     })
     win.on('closed', () => {
       this.control = null
@@ -111,6 +111,14 @@ export class OutputManager {
     void win.loadURL(this.url(`/control?list=${listId}`))
     this.control = win
     return win
+  }
+
+  /** set once the operator confirmed an update install: the app quits without asking again */
+  quitForUpdate = false
+
+  /** whether a timer is counting in any list */
+  timerRunning(): boolean {
+    return this.engine.getShow().lists.some((l) => l.run && !l.run.ended && !isPaused(l.run))
   }
 
   /** set by main: shows a native confirmation dialog */

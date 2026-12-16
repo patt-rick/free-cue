@@ -21,3 +21,10 @@ nsis:
   createDesktopShortcut: true
   shortcutName: FreeCue
   artifactName: FreeCue-Setup-${version}.exe
+# The auto-updater reads releases of this public repo (latest.yml + the installer + its blockmap).
+# `npm run dist` never publishes; `npm run release` uploads with the gh CLI.
+publish:
+  provider: github
+  owner: patt-rick
+  repo: free-cue
+  releaseType: release

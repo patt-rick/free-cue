@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { app, BrowserWindow, dialog, Menu, shell } from 'electron'
 import log from 'electron-log/main'
+import { autoUpdater } from 'electron-updater'
 import { Engine } from '../engine/engine'
 import { createSaver, loadShow } from '../engine/store'
 import { newToken } from '../server/auth'
@@ -9,6 +10,7 @@ import { registerIpc } from './ipc'
 import { IntegrationManager } from '../integrations/manager'
 import type { OutputKind } from '../integrations/tcp/map'
 import { OutputManager } from './windows'
+import { Updater } from './updater'
 
 log.initialize()
 const say = (msg: string) => log.info(msg)
@@ -105,14 +107,17 @@ if (!app.requestSingleInstanceLock()) {
     const integrations = new IntegrationManager({ engine, onOutput: toggleOutput, log: say, warn: (m) => warn(m) })
     void integrations.apply(engine.getShow().settings)
 
-    registerIpc({ integrations, baseUrl, engine, outputs, token, port: () => server.port, version: app.getVersion(), log: say })
+    const updater = createUpdater(outputs, say)
+    registerIpc({ integrations, baseUrl, engine, outputs, token, port: () => server.port, version: app.getVersion(), log: say, updater })
     outputs.createControl(engine.activeList().id)
+    updater.start()
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) outputs?.createControl(engine.activeList().id)
     })
 
     app.on('before-quit', () => {
+      updater.stop()
       clearInterval(ticker)
       saver.flush()
       void integrations.close()
@@ -121,4 +126,55 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.on('window-all-closed', () => app.quit())
+}
+
+function createUpdater(outputs: OutputManager, say: (msg: string) => void): Updater {
+  // dev, unpacked test builds (dist/win-unpacked) and FREECUE_NO_UPDATE never update themselves
+  const enabled = app.isPackaged && !process.env.FREECUE_NO_UPDATE && !/[\\/]win-unpacked[\\/]/i.test(process.execPath)
+  // autoUpdater is created on first access: only touch it when updating is on
+  const updater = enabled ? autoUpdater : null
+  if (updater) updater.logger = log
+  return new Updater({
+    updater: updater ?? {
+      autoDownload: false,
+      autoInstallOnAppQuit: false,
+      allowPrerelease: false,
+      allowDowngrade: false,
+      on: () => undefined,
+      checkForUpdates: async () => undefined,
+      downloadUpdate: async () => undefined,
+      quitAndInstall: () => undefined,
+    },
+    current: app.getVersion(),
+    enabled: !!updater,
+    prefsFile: path.join(app.getPath('userData'), 'update.json'),
+    log: say,
+    send: (state) => {
+      const w = outputs.control
+      if (w && !w.isDestroyed()) w.webContents.send('update:status', state)
+    },
+    confirmInstall: async (version) => {
+      const w = outputs.control
+      const running = outputs.timerRunning()
+      const opts = {
+        type: (running ? 'warning' : 'question') as 'warning' | 'question',
+        buttons: ['Restart and update', 'Cancel'],
+        defaultId: running ? 1 : 0,
+        cancelId: 1,
+        title: 'Update FreeCue',
+        message: running ? `A timer is running. Restart now to install FreeCue ${version}?` : `Restart now to install FreeCue ${version}?`,
+        detail:
+          'FreeCue and every output close while the update installs (usually under a minute), then FreeCue opens again.' +
+          (running
+            ? ' The running timer keeps counting. Reopen the fullscreen, presenter and NDI outputs when FreeCue is back; browser displays reconnect by themselves.'
+            : ' Reopen your outputs when FreeCue is back.'),
+      }
+      // async: a sync dialog would freeze the engine, the server and every integration while it is open
+      const res = w && !w.isDestroyed() ? await dialog.showMessageBox(w, opts) : await dialog.showMessageBox(opts)
+      return res.response === 0
+    },
+    allowQuit: (on) => {
+      outputs.quitForUpdate = on
+    },
+  })
 }

@@ -229,6 +229,19 @@ export interface IntegrationStatus {
   tcp: { running: boolean; error?: string }
 }
 
+/** Desktop app only: the auto-updater's state, shown in Preferences and the update banner. */
+export interface UpdateState {
+  current: string
+  status: 'disabled' | 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'none' | 'error'
+  /** the newer version, once one is found */
+  version?: string
+  percent?: number
+  error?: string
+  /** check (and download) automatically */
+  auto: boolean
+  lastChecked?: number
+}
+
 export interface PublicSettings {
   /** port in use right now */
   port: number
