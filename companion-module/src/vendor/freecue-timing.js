@@ -147,6 +147,13 @@ function activeView(list, now) {
   const cued = list.rows.find((r) => r.id === list.nextRowId) ?? null;
   return { row: cued, view: computeTimer(cued, null, now), cuedOnly: !!cued };
 }
+function autoMessageOf(active) {
+  const { row, view, cuedOnly } = active;
+  if (!row || cuedOnly || row.type !== "countdown" || row.autoMessagePct == null) return null;
+  const text = row.autoMessage?.trim();
+  if (!text || view.phase === "idle") return null;
+  return view.progress >= row.autoMessagePct / 100 ? text : null;
+}
 function timerText(row, view, style) {
   if (!row) return formatTimer(0, { hideLeadingZeros: style.hideLeadingZeros, alwaysShowHours: style.alwaysShowHours });
   return formatTimer(view.displayMs, {
@@ -157,6 +164,7 @@ function timerText(row, view, style) {
 }
 export {
   activeView,
+  autoMessageOf,
   computeTimer,
   formatClock,
   formatTimer,

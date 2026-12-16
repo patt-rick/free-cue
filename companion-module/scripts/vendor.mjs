@@ -27,7 +27,7 @@ const shared = path.join(repoRoot, 'src', 'shared')
 await esbuild.build({
   stdin: {
     contents: [
-      "export { activeView, timerText } from './view'",
+      "export { activeView, autoMessageOf, timerText } from './view'",
       "export { computeTimer, isCountdownLike } from './timing'",
       "export { formatClock, formatTimer } from './format'",
     ].join('\n'),

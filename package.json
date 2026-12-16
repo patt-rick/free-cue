@@ -1,6 +1,6 @@
 {
   "name": "freecue",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "description": "Free, open-source stage timer: cue lists, alerts, fullscreen, presenter, LAN and NDI outputs.",
   "license": "MIT",

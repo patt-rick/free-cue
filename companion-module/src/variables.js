@@ -1,5 +1,5 @@
 // Variable values computed locally from the followed list, the same way FreeCue's outputs compute them.
-import { activeView, formatClock, timerText } from './vendor/freecue-timing.js'
+import { activeView, autoMessageOf, formatClock, timerText } from './vendor/freecue-timing.js'
 
 export const VARIABLE_DEFINITIONS = {
   display: { name: 'Timer as shown on the outputs (e.g. 4:59, +0:12; the time of day in clock mode)' },
@@ -12,7 +12,9 @@ export const VARIABLE_DEFINITIONS = {
   next_cue: { name: 'Cue of the next (cued) row' },
   next_name: { name: 'Name of the next (cued) row' },
   list_name: { name: 'Name of the followed list' },
-  message: { name: 'Message text' },
+  message: { name: 'Message text (the one the operator shows by hand)' },
+  auto_message: { name: "Running countdown's automatic message, once it has reached its percent (else empty)" },
+  screen_message: { name: "Message the outputs show now: the operator's if visible, else the automatic one (else empty)" },
   speed: { name: 'Counter speed of the running timer, percent' },
 }
 
@@ -38,9 +40,10 @@ export function formatHms(ms, roundUp = false) {
  */
 export function snapshot(list, now, settings = null) {
   if (!list) {
-    return { list: null, row: null, running: false, view: null, display: '', state: 'idle', phase: 'idle', clock: false }
+    return { list: null, row: null, running: false, view: null, display: '', state: 'idle', phase: 'idle', clock: false, autoMessage: null, screenMessage: null }
   }
-  const { row, view } = activeView(list, now)
+  const active = activeView(list, now)
+  const { row, view } = active
   const running = !!list.run && !!row && row.id === list.run.rowId
   const style = { ...DEFAULT_STYLE, ...(list.style ?? {}) }
   const clock = !!list.clockMode || row?.type === 'clock'
@@ -54,7 +57,17 @@ export function snapshot(list, now, settings = null) {
     state: running ? view.state : 'idle',
     phase: running ? view.phase : 'idle',
     clock,
+    ...messages(list, active),
   }
+}
+
+/** The automatic message and what the outputs show, the way FreeCue's Display.tsx decides it. */
+function messages(list, active) {
+  const autoMessage = autoMessageOf(active)
+  const m = list.message
+  const manual = !!m && m.visible && typeof m.text === 'string' && m.text.trim() !== ''
+  const shown = !list.hidden && list.style?.show?.message !== false
+  return { autoMessage, screenMessage: shown ? (manual ? m.text : autoMessage) : null }
 }
 
 /** Variable values for a list at `now` (server clock). Strings, except `speed` (a number). */
@@ -73,6 +86,8 @@ export function computeVariables(list, now, settings = null) {
       next_name: '',
       list_name: '',
       message: '',
+      auto_message: '',
+      screen_message: '',
       speed: 100,
     }
   }
@@ -89,6 +104,8 @@ export function computeVariables(list, now, settings = null) {
     next_name: next?.name ?? '',
     list_name: list.name ?? '',
     message: list.message?.text ?? '',
+    auto_message: s.autoMessage ?? '',
+    screen_message: s.screenMessage ?? '',
     speed: list.run?.speed ?? 100,
   }
 }

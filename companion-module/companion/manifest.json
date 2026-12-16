@@ -5,7 +5,7 @@
 	"name": "FreeCue",
 	"shortname": "freecue",
 	"description": "Control the FreeCue stage timer: transport, time adjustments, messages, cues and outputs, with live timer variables",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"license": "MIT",
 	"repository": "git+https://github.com/patt-rick/free-cue.git",
 	"bugs": "https://github.com/patt-rick/free-cue/issues",

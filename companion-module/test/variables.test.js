@@ -5,7 +5,7 @@ import { FEEDBACKS, outputOn } from '../src/feedbacks.js'
 import { snapshot } from '../src/variables.js'
 import * as fx from './fixtures.js'
 
-const base = { next_cue: '2', next_name: 'Keynote', list_name: 'Main show', message: 'Wrap up', speed: 100 }
+const base = { next_cue: '2', next_name: 'Keynote', list_name: 'Main show', message: 'Wrap up', auto_message: '', screen_message: '', speed: 100 }
 
 test('idle list: shows the cued row, nothing running', () => {
   assert.deepEqual(computeVariables(fx.idle(), fx.NOW), {
@@ -20,6 +20,8 @@ test('idle list: shows the cued row, nothing running', () => {
     next_name: 'Welcome',
     list_name: 'Main show',
     message: 'Wrap up',
+    auto_message: '',
+    screen_message: '',
     speed: 100,
   })
 })
@@ -180,4 +182,31 @@ test('an ended (held) run shows 0:00 in the alert2 colour state', () => {
   const l = fx.list({ rows: [fx.row({ endAction: 'hold' })], run: fx.run('r1', 12 * 60_000, { ended: true, pausedAt: fx.NOW - 2 * 60_000 }) })
   const v = computeVariables(l, fx.NOW)
   assert.deepEqual([v.display, v.state, v.phase], ['0:00', 'alert2', 'ended'])
+})
+
+test('auto message: appears once the running countdown reaches its percent', () => {
+  // r1 is 10 min; 50% = 5 min in
+  const rows = [fx.row({ autoMessage: 'Please wrap up', autoMessagePct: 50 })]
+  const before = fx.list({ rows, run: fx.run('r1', 4 * 60_000) })
+  const after = fx.list({ rows, run: fx.run('r1', 5 * 60_000) })
+  assert.equal(computeVariables(before, fx.NOW).auto_message, '')
+  assert.equal(computeVariables(after, fx.NOW).auto_message, 'Please wrap up')
+  assert.equal(computeVariables(after, fx.NOW).screen_message, 'Please wrap up')
+  assert.equal(FEEDBACKS.auto_message_visible.evaluate({}, { snap: snapshot(before, fx.NOW) }), false)
+  assert.equal(FEEDBACKS.auto_message_visible.evaluate({}, { snap: snapshot(after, fx.NOW) }), true)
+})
+
+test('auto message: a cued row does not show it, and a visible manual message wins on screen', () => {
+  const rows = [fx.row({ autoMessage: 'Please wrap up', autoMessagePct: 50 })]
+  assert.equal(computeVariables(fx.list({ rows }), fx.NOW).auto_message, '')
+  const manual = fx.list({ rows, run: fx.run('r1', 6 * 60_000), message: { text: 'Mic check', visible: true, mode: 'bar' } })
+  const v = computeVariables(manual, fx.NOW)
+  assert.equal(v.auto_message, 'Please wrap up')
+  assert.equal(v.screen_message, 'Mic check')
+})
+
+test('screen message is empty when the outputs hide messages', () => {
+  const rows = [fx.row({ autoMessage: 'Please wrap up', autoMessagePct: 50 })]
+  const l = fx.list({ rows, run: fx.run('r1', 6 * 60_000), style: { hideLeadingZeros: true, alwaysShowHours: false, show: { message: false } } })
+  assert.equal(computeVariables(l, fx.NOW).screen_message, '')
 })

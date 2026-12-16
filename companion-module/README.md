@@ -43,9 +43,9 @@ The presets and the examples below use the variable prefix `freecue`. That is th
 - "Start cue" and "Set next cue" match the text against the **Cue** column first, then against the row id.
 - "Toggle output" only works when FreeCue runs as the desktop app; the headless server answers "outputs unavailable".
 
-**Feedbacks (boolean):** Timer running, Timer paused, Timer in alert 1, Timer in alert 2, Timer in overtime, Timer hidden, Message visible, Output open (dropdown), Timer state is (dropdown).
+**Feedbacks (boolean):** Timer running, Timer paused, Timer in alert 1, Timer in alert 2, Timer in overtime, Timer hidden, Message visible, Automatic message showing, Output open (dropdown), Timer state is (dropdown).
 
-**Variables:** `display`, `remaining` (h:mm:ss), `elapsed`, `state`, `phase`, `cue`, `name`, `next_cue`, `next_name`, `list_name`, `message`, `speed`.
+**Variables:** `display`, `remaining` (h:mm:ss), `elapsed`, `state`, `phase`, `cue`, `name`, `next_cue`, `next_name`, `list_name`, `message`, `auto_message`, `screen_message`, `speed`.
 
 - In clock mode, or on a clock row, `display` shows the venue time of day, as the outputs do.
 - If the connection drops, the variables keep counting from the last known state, so a button still turns red at overtime. The connection status shows the drop.

@@ -1,7 +1,7 @@
 import { defaultStyle } from '../shared/defaults'
 import { formatTimer } from '../shared/format'
 import type { ListState, PublicList } from '../shared/types'
-import { activeView } from '../shared/view'
+import { activeView, autoMessageOf } from '../shared/view'
 import { isCountdownLike } from '../shared/timing'
 
 export interface CompactState {
@@ -16,12 +16,15 @@ export interface CompactState {
   hidden: boolean
   clock: boolean
   message: { text: string; visible: boolean }
+  /** the running countdown's automatic message once it has reached its percent, else null */
+  autoMessage: string | null
   next: { id: string; cue: string; name: string } | null
 }
 
 /** A small, stable view of a list for TCP/HTTP/Companion clients. */
 export function compactState(list: ListState | PublicList, now: number): CompactState {
-  const { row, view } = activeView(list, now)
+  const active = activeView(list, now)
+  const { row, view } = active
   const running = !!list.run && row?.id === list.run.rowId
   const style = list.style ?? defaultStyle()
   const next = list.rows.find((r) => r.id === list.nextRowId) ?? null
@@ -43,6 +46,7 @@ export function compactState(list: ListState | PublicList, now: number): Compact
     hidden: list.hidden,
     clock: list.clockMode,
     message: { text: list.message.text, visible: list.message.visible },
+    autoMessage: autoMessageOf(active),
     next: next ? { id: next.id, cue: next.cue, name: next.name } : null,
   }
 }

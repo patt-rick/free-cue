@@ -146,4 +146,10 @@ describe('compact state', () => {
     const s = compactState(list({ run: running, nextRowId: 'b' }), 40_000)
     expect(s).toMatchObject({ row: { cue: 'A' }, state: 'alert1', phase: 'running', display: '0:20', remainingMs: 20_000, speed: 100 })
   })
+  it('reports the automatic message once the countdown reaches its percent', () => {
+    const l = list({ run: running, nextRowId: 'b' })
+    l.rows = l.rows.map((x, i) => (i === 0 ? { ...x, autoMessage: 'Wrap up', autoMessagePct: 50 } : x))
+    expect(compactState(l, 0).autoMessage).toBeNull()
+    expect(compactState(l, l.rows[0]!.durationMs / 2).autoMessage).toBe('Wrap up')
+  })
 })

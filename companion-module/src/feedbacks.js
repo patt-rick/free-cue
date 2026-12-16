@@ -66,6 +66,12 @@ export const FEEDBACKS = {
     options: [],
     evaluate: (_o, { list }) => !!list?.message?.visible,
   },
+  auto_message_visible: {
+    name: 'Automatic message showing (a countdown reached its message percent)',
+    defaultStyle: { bgcolor: COLORS.blue, color: COLORS.white },
+    options: [],
+    evaluate: (_o, { snap }) => snap.autoMessage != null,
+  },
   output_on: {
     name: 'Output open',
     defaultStyle: { bgcolor: COLORS.green, color: COLORS.white },
@@ -81,11 +87,11 @@ export const FEEDBACKS = {
 }
 
 /** Feedbacks whose result depends on the clock (rechecked on the ticker). */
-export const TIME_DEPENDENT = ['running', 'paused', 'alert1', 'alert2', 'overtime', 'state_is']
+export const TIME_DEPENDENT = ['running', 'paused', 'alert1', 'alert2', 'overtime', 'state_is', 'auto_message_visible']
 
 /** The feedback values that only depend on time, for change detection on the ticker. */
 export function timeKey(snap) {
-  return `${snap.phase}|${snap.state}`
+  return `${snap.phase}|${snap.state}|${snap.autoMessage != null}`
 }
 
 /** @param {() => { snap: object, list: object | null, settings: object | null }} getCtx */
