@@ -48,7 +48,7 @@ export function DisplayView({ list, settings, status, now, output }: DisplayView
   }
 
   if (list?.hidden) {
-    return <div className="fc-display" data-state="hidden" style={{ background: transparent ? 'transparent' : '#000' }} />
+    return <div className="fc-display" data-output={output ?? undefined} data-state="hidden" style={{ background: transparent ? 'transparent' : '#000' }} />
   }
 
   const clockMode = !!list?.clockMode || row?.type === 'clock'
@@ -57,7 +57,7 @@ export function DisplayView({ list, settings, status, now, output }: DisplayView
   const showProgress = style.show.progress && !clockMode && row != null && (row.type === 'countdown' || row.type === 'countup' || row.type === 'endtime')
 
   return (
-    <div className="fc-display" data-state={clockMode ? 'clock' : state} style={rootStyle}>
+    <div className="fc-display" data-output={output ?? undefined} data-state={clockMode ? 'clock' : state} style={rootStyle}>
       {style.background && !transparent && (
         <div className="fc-bg" style={{ backgroundImage: `url(${style.background})`, opacity: style.backgroundOpacity / 100 }} />
       )}

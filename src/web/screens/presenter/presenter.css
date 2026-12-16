@@ -9,7 +9,12 @@
   user-select: none;
 }
 .fc-pr-controls {
-  flex: none;
+  /* floats over the timer so opening it does not squash the countdown */
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -21,14 +26,20 @@
   padding-top: 0;
   padding-bottom: 0;
   opacity: 0;
-  transition: max-height 160ms ease, opacity 160ms ease, padding 160ms ease;
+  /* collapsed: clip and hide the buttons so an invisible one can't take a click */
+  overflow: hidden;
+  visibility: hidden;
+  transition: max-height 160ms ease, opacity 160ms ease, padding 160ms ease, visibility 0s linear 160ms;
 }
 .fc-presenter:hover .fc-pr-controls,
+.fc-presenter.hovering .fc-pr-controls,
 .fc-presenter:focus-within .fc-pr-controls {
   max-height: 120px;
   padding-top: 6px;
   padding-bottom: 8px;
   opacity: 1;
+  visibility: visible;
+  transition: max-height 160ms ease, opacity 160ms ease, padding 160ms ease, visibility 0s;
 }
 .fc-pr-drag {
   height: 6px;
@@ -72,6 +83,14 @@
 .fc-pr-buttons button.active {
   background: #1e88e5;
   border-color: #1e88e5;
+}
+.fc-pr-buttons button.start:hover:not(:disabled) {
+  background: #e53935;
+  filter: brightness(1.1);
+}
+.fc-pr-buttons button.active:hover:not(:disabled) {
+  background: #1e88e5;
+  filter: brightness(1.1);
 }
 .fc-pr-presets button:disabled,
 .fc-pr-buttons button:disabled {

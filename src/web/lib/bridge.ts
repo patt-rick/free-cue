@@ -28,6 +28,8 @@ export interface FreecueBridge {
     importList(listId: string): Promise<{ ok: boolean; rows?: number; error?: string }>
     saveText(name: string, text: string): Promise<{ ok: boolean }>
   }
+  /** presenter window only: the main process reports when the cursor is over the window */
+  onPresenterHover?(cb: (over: boolean) => void): () => void
   info(): Promise<{ version: string; port: number }>
   integrationsStatus(): Promise<import('../../shared/protocol').IntegrationStatus | null>
 }

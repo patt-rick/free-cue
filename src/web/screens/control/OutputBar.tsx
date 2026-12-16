@@ -3,6 +3,13 @@ import { useShowContext } from '../../api/socket'
 import { bridge, type DisplayInfo, type OutputStatus } from '../../lib/bridge'
 import { Modal } from './Modal'
 
+/** What "Auto" will really do: the first non-primary screen, or this screen when there is only one (matches main's targetDisplay). */
+export function autoMonitorLabel(displays: Pick<DisplayInfo, 'primary' | 'label'>[]): string {
+  if (displays.length === 0) return 'Auto'
+  const second = displays.find((d) => !d.primary)
+  return second ? `Auto (second screen: ${second.label})` : 'Auto (this screen, no second screen connected)'
+}
+
 export function OutputBar() {
   const { list, lists, send, switchList, settings } = useShowContext()
   const b = bridge()
@@ -28,6 +35,9 @@ export function OutputBar() {
   const elsewhere = (kind: 'fullscreen' | 'presenter' | 'preview') => !!status?.[kind] && status[kind] !== list.id
   const ndiOn = !!status?.ndi.lists.includes(list.id)
   const toggle = (kind: 'fullscreen' | 'presenter' | 'preview' | 'ndi') => void b.outputs.toggle(kind, list.id)
+  const autoLabel = autoMonitorLabel(displays)
+  const chosen = settings?.fullscreenDisplayId ?? null
+  const chosenMissing = chosen != null && displays.length > 0 && !displays.some((d) => d.id === chosen)
   const tip = (kind: 'fullscreen' | 'presenter' | 'preview', label: string) =>
     elsewhere(kind) ? `${label} is showing another list. Click to switch it to ${list.name}.` : on(kind) ? `Close ${label.toLowerCase()}` : `Open ${label.toLowerCase()}`
 
@@ -98,7 +108,8 @@ export function OutputBar() {
             value={settings?.fullscreenDisplayId ?? ''}
             onChange={(e) => void b.outputs.setDisplay(e.target.value === '' ? null : Number(e.target.value))}
           >
-            <option value="">Auto (second screen)</option>
+            <option value="">{autoLabel}</option>
+            {chosenMissing && <option value={chosen}>{`Disconnected screen (using ${displays.find((d) => !d.primary)?.label ?? 'this screen'})`}</option>}
             {displays.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.label}

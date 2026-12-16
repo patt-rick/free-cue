@@ -22,7 +22,8 @@ for (let i = 0; i < 5 && (await control.locator('.fc-overlay').count()) > 0; i++
 }
 // make sure there is a timer and nothing is running
 if ((await control.locator('.fc-row').count()) === 0) {
-  await control.getByText('Click here to add a timer').click()
+  await control.locator('.fc-menu-btn', { hasText: 'New timer' }).click()
+  await control.locator('.fc-menu-item', { hasText: 'New timer…' }).click()
   await control.locator('.fc-field', { hasText: 'Name' }).locator('input').fill('Integration test')
   await control.getByRole('button', { name: 'Insert' }).click()
 }

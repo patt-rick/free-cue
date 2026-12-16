@@ -29,6 +29,7 @@ export class OutputManager {
   control: BrowserWindow | null = null
   private fullscreen: Bound | null = null
   private presenter: Bound | null = null
+  private presenterOver = false
   private preview: Bound | null = null
   private ndi = new Map<string, NdiOutput>()
   private ndiAvail: NdiAvailability = { available: false, reason: 'checking NDI…' }
@@ -215,7 +216,21 @@ export class OutputManager {
     this.trackTrusted(win)
     win.setAlwaysOnTop(true, 'screen-saver')
     win.once('ready-to-show', () => win.showInactive())
+    // The whole window is a drag region, and Windows sends no mouse events to drag regions,
+    // so CSS :hover never fires. Track the cursor here and tell the page when it is over the window.
+    // The page also asks for the current value when it (re)loads: see presenterHover().
+    this.presenterOver = false
+    const hoverTimer = setInterval(() => {
+      if (win.isDestroyed()) return
+      const now = cursorOver(win)
+      if (now !== this.presenterOver) {
+        this.presenterOver = now
+        win.webContents.send('presenter:hover', now)
+      }
+    }, 120)
     win.on('closed', () => {
+      clearInterval(hoverTimer)
+      this.presenterOver = false
       this.presenter = null
       this.emitStatus()
     })
@@ -283,6 +298,11 @@ export class OutputManager {
     this.emitStatus()
   }
 
+  /** Whether the cursor is over the presenter window, asked by that window's page when it loads. */
+  presenterHover(webContentsId: number): boolean {
+    return !!this.presenter && this.presenter.win.webContents.id === webContentsId && this.presenterOver
+  }
+
   /** Close the window that sent this request, if it is the fullscreen output. */
   closeSelf(webContentsId: number): void {
     if (this.fullscreen && this.fullscreen.win.webContents.id === webContentsId) this.fullscreen.win.close()
@@ -311,4 +331,16 @@ export class OutputManager {
     for (const b of [this.fullscreen, this.presenter, this.preview]) if (b && !b.win.isDestroyed()) b.win.close()
     for (const id of [...this.ndi.keys()]) void this.stopNdi(id)
   }
+}
+
+/** Is the cursor over this window? On Windows, compare in physical pixels: DIP coordinates are
+ *  not continuous across monitors with different scaling. */
+function cursorOver(win: BrowserWindow): boolean {
+  let p: Electron.Point = screen.getCursorScreenPoint()
+  let b: Electron.Rectangle = win.getBounds()
+  if (process.platform === 'win32') {
+    p = screen.dipToScreenPoint(p)
+    b = screen.dipToScreenRect(win, b)
+  }
+  return p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height
 }

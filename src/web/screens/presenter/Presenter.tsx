@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import type { CmdResult, Command } from '../../../shared/protocol'
 import { isPaused } from '../../../shared/timing'
 import type { PublicList } from '../../../shared/types'
@@ -44,12 +44,16 @@ export function Presenter({ listId }: { listId: string | null }) {
     document.title = 'FreeCue · presenter'
   }, [])
 
+  // Desktop presenter window: hover comes from the main process (drag regions get no mouse events).
+  const [over, setOver] = useState(false)
+  useEffect(() => window.freecue?.onPresenterHover?.(setOver), [])
+
   const run = list?.run ?? null
   const paused = isPaused(run)
   const pin = show.status === 'pin' || show.status === 'locked'
 
   return (
-    <div className="fc-presenter">
+    <div className={`fc-presenter${over ? ' hovering' : ''}`}>
       <div className="fc-pr-controls">
         <div className="fc-pr-drag" title="Drag to move" />
         <div className="fc-pr-presets">

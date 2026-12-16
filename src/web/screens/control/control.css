@@ -266,6 +266,9 @@
 .fc-big.active {
   background: rgba(255, 213, 74, 0.35);
 }
+.fc-big.active:hover:not(:disabled) {
+  background: rgba(255, 213, 74, 0.45);
+}
 .fc-big.active .fc-big-icon {
   outline: 3px solid var(--yellow);
 }
@@ -408,6 +411,22 @@
   background: var(--yellow);
   border-color: #e6b800;
   color: #222;
+}
+/* Coloured buttons keep their colour on hover (the generic hover rule is more specific). */
+.fc-btn.primary:hover:not(:disabled) {
+  background: var(--select);
+  filter: brightness(1.1);
+}
+.fc-btn.danger:hover:not(:disabled) {
+  background: var(--red);
+  filter: brightness(1.1);
+}
+.fc-btn.live:hover:not(:disabled) {
+  background: var(--yellow);
+  filter: brightness(1.05);
+}
+.fc-add-round:hover {
+  filter: brightness(1.1);
 }
 .fc-seg {
   display: inline-flex;

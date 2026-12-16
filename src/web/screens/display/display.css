@@ -9,6 +9,10 @@
   transition: background-color 180ms linear;
   font-variant-numeric: tabular-nums;
 }
+/* the cursor hides on stage outputs only; the operator's Preview window keeps it */
+.fc-display[data-output='preview'] {
+  cursor: default;
+}
 .fc-display[data-state='paused'] .fc-digits,
 .fc-display[data-state='idle'] .fc-digits {
   opacity: 0.92;

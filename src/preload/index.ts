@@ -24,6 +24,13 @@ const api = {
     importList: (listId: string) => ipcRenderer.invoke('file:importList', listId),
     saveText: (name: string, text: string) => ipcRenderer.invoke('file:saveText', name, text),
   },
+  onPresenterHover: (cb: (over: boolean) => void) => {
+    const h = (_e: unknown, over: unknown) => cb(over === true)
+    ipcRenderer.on('presenter:hover', h)
+    // a push may have been sent before this listener existed (load, retarget): ask for the current value
+    void ipcRenderer.invoke('presenter:hover:get').then((over) => cb(over === true))
+    return () => ipcRenderer.removeListener('presenter:hover', h)
+  },
   info: () => ipcRenderer.invoke('app:info'),
   integrationsStatus: () => ipcRenderer.invoke('integrations:status'),
 }

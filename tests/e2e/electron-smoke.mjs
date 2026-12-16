@@ -17,7 +17,8 @@ assert.ok(await control.evaluate(() => !!window.freecue?.token), 'desktop window
 log('control window has the preload bridge and launch token')
 
 if ((await control.locator('.fc-row').count()) === 0) {
-  await control.getByText('Click here to add a timer').click()
+  await control.locator('.fc-menu-btn', { hasText: 'New timer' }).click()
+  await control.locator('.fc-menu-item', { hasText: 'New timer…' }).click()
   await control.locator('.fc-field', { hasText: 'Name' }).locator('input').fill('Opening keynote')
   await control.locator('.fc-field', { hasText: 'Duration' }).locator('input').fill('2:00')
   await control.getByRole('button', { name: 'Insert' }).click()

@@ -7,6 +7,7 @@ import { validate } from '../../src/web/screens/control/RowDialog'
 import { applies } from '../../src/web/screens/control/CueGrid'
 import { runPreset } from '../../src/web/screens/presenter/Presenter'
 import { humanError } from '../../src/web/screens/control/Control'
+import { autoMonitorLabel } from '../../src/web/screens/control/OutputBar'
 
 const row = (id: string, p: Partial<Row> = {}): Row => ({
   id, cue: '', name: id, type: 'countdown', durationMs: 60_000, endTime: null,
@@ -114,5 +115,13 @@ describe('errors', () => {
   it('maps engine codes to sentences', () => {
     expect(humanError('end of list')).toMatch(/no next timer/)
     expect(humanError('weird')).toBe('weird')
+  })
+})
+
+describe('fullscreen monitor picker', () => {
+  it('names what Auto will do', () => {
+    expect(autoMonitorLabel([])).toBe('Auto')
+    expect(autoMonitorLabel([{ primary: true, label: 'Main' }])).toBe('Auto (this screen, no second screen connected)')
+    expect(autoMonitorLabel([{ primary: true, label: 'Main' }, { primary: false, label: 'TV (1920×1080)' }])).toBe('Auto (second screen: TV (1920×1080))')
   })
 })

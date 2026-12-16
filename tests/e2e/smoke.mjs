@@ -31,8 +31,21 @@ try {
   await control.getByText('Click here to add a timer').waitFor()
   log('control page loads with the empty state')
 
-  // New timer dialog: 0:05 countdown, alert 1 at 0:03, alert 2 at 0:01
+  // the + adds a row straight away (no dialog), and Undo removes it
   await control.getByText('Click here to add a timer').click()
+  await control.locator('.fc-row.cued').waitFor()
+  assert.equal(await control.locator('.fc-overlay').count(), 0)
+  await control.locator('.fc-add-round').click()
+  await control.locator('.fc-row:not(.fc-row-tail)').nth(1).waitFor()
+  assert.equal(await control.locator('.fc-overlay').count(), 0)
+  log('the + buttons add countdown rows directly, without a dialog')
+  await control.keyboard.press('Control+z')
+  await control.keyboard.press('Control+z')
+  await control.getByText('Click here to add a timer').waitFor()
+
+  // New timer dialog (New timer → New timer…): 0:05 countdown, alert 1 at 0:03, alert 2 at 0:01
+  await control.locator('.fc-menu-btn', { hasText: 'New timer' }).click()
+  await control.locator('.fc-menu-item', { hasText: 'New timer…' }).click()
   await control.getByLabel('Type').selectOption('countdown')
   await control.locator('.fc-field', { hasText: 'Name' }).locator('input').fill('Keynote')
   await control.locator('.fc-field', { hasText: 'Duration' }).locator('input').fill('0:05')
@@ -130,8 +143,10 @@ try {
   // presenter route renders
   const presenter = await b.context.newPage()
   await presenter.goto(`${base}/#/presenter`)
+  assert.equal(await presenter.locator('.fc-pr-presets button', { hasText: '20' }).isVisible(), false)
+  await presenter.locator('.fc-presenter').hover()
   await presenter.locator('.fc-pr-presets button', { hasText: '20' }).waitFor()
-  log('presenter route renders presets')
+  log('presenter controls stay hidden until hover, then show the presets')
 } catch (err) {
   failed = true
   console.error(err)

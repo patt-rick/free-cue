@@ -66,13 +66,11 @@ export function CueGrid({
   selected,
   setSelected,
   onEdit,
-  onNew,
   onAddRow,
 }: {
   selected: string[]
   setSelected(ids: string[]): void
   onEdit(id: string): void
-  onNew(afterId: string | null): void
   onAddRow(t: RowType): void
 }) {
   const { list, send, settings } = useShowContext()
@@ -311,13 +309,13 @@ export function CueGrid({
         )}
       </div>
       {rows.length === 0 ? (
-        <button className="fc-empty" onClick={() => onNew(null)}>
+        <button className="fc-empty" onClick={() => onAddRow('countdown')}>
           <span className="fc-empty-plus">+</span>
           <strong>Click here to add a timer</strong>
-          <small>Or press Alt+1 for a countdown. Defaults are in Options → Preferences.</small>
+          <small>Adds a countdown (Alt+1). For other types or more options use New timer → New timer…</small>
         </button>
       ) : (
-        <button className="fc-add-round" title="Add a timer" onClick={() => onNew(selected[selected.length - 1] ?? rows[rows.length - 1].id)}>
+        <button className="fc-add-round" title="Add a countdown" onClick={() => onAddRow('countdown')}>
           <Icon name="plus" size={18} />
         </button>
       )}

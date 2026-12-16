@@ -154,7 +154,6 @@ export function Control({ initialListId }: { initialListId: string | null }) {
           selected={selected}
           setSelected={setSelected}
           onEdit={(id) => setDialog({ mode: 'edit', rowId: id })}
-          onNew={(afterId) => setDialog({ mode: 'new', afterId })}
           onAddRow={addRow}
         />
         {bridge()?.isControl && <OutputBar />}

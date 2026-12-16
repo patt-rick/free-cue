@@ -68,6 +68,7 @@ export function registerIpc(d: IpcDeps): void {
     d.engine.dispatch(null, { type: 'setSettings', patch: { fullscreenDisplayId: typeof id === 'number' ? id : null } })
   })
   ipcMain.handle('outputs:closeSelf', (e) => d.outputs.closeSelf(e.sender.id))
+  ipcMain.handle('presenter:hover:get', (e) => d.outputs.presenterHover(e.sender.id))
 
   ipcMain.handle('file:exportList', async (e, listId: string) => {
     if (!isControl(e)) return { ok: false }
